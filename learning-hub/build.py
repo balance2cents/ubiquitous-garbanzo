@@ -22,6 +22,22 @@ COURSES = [
         "blurb": "How the best strategic minds in history, from Sun Tzu to Steve Jobs, think, and how to turn their tools (SWOT, blue ocean, game theory, scenarios) into habits.",
         "modules": ["st_01_06", "st_07_12", "st_13_18", "st_19_24"],
     },
+    {
+        "id": "psi-dibble-2016",
+        "kind": "paper",
+        "title": "Parasocial Interaction and Parasocial Relationship",
+        "category": "culture",
+        "subtopic": "Media & Communication",
+        "professor": "Dibble, Hartmann & Rosaen",
+        "institution": "Human Communication Research",
+        "courseNo": "HCR 42(1)",
+        "year": 2016,
+        "doi": "https://doi.org/10.1111/hcre.12063",
+        "color": "#8A4C7D",
+        "blurb": "Why feeling that a YouTuber is talking to you (parasocial interaction) is not the same as feeling you know them (parasocial relationship), and why the field's most popular scale may measure the wrong one.",
+        "modules": ["psi_dibble2016"],
+        "glance_module": "psi_dibble2016",
+    },
 ]
 
 def main():
@@ -35,7 +51,9 @@ def main():
         for l in lectures:
             for q in l["quiz"]:
                 assert 0 <= q["answer"] < len(q["options"]), q["id"]
-        out = {k: v for k, v in c.items() if k != "modules"}
+        out = {k: v for k, v in c.items() if k not in ("modules", "glance_module")}
+        if c.get("glance_module"):
+            out["glance"] = __import__(c["glance_module"]).GLANCE
         out["lectures"] = lectures
         path = os.path.join(HERE, "courses", c["id"] + ".json")
         with open(path, "w", encoding="utf-8") as f:

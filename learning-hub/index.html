@@ -215,6 +215,17 @@ textarea:focus{outline:2px solid var(--accent);outline-offset:0;border-color:tra
 
 /* glossary / notes book */
 .search{width:100%;max-width:380px;border:1px solid var(--line-strong);background:var(--card);color:var(--ink);border-radius:8px;padding:8px 12px;font:inherit;font-size:14px}
+.glance{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:22px;display:grid;gap:14px;box-shadow:var(--shadow)}
+.glance .g2{display:grid;grid-template-columns:1fr 1fr;gap:14px 22px}
+@media (max-width:720px){.glance .g2{grid-template-columns:1fr}}
+.glance h4{font:600 11px/1.2 var(--f-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.glance p{margin:0;font-size:15px}
+.gnums{display:flex;gap:10px;flex-wrap:wrap}
+.gnums div{flex:1 1 150px;background:var(--paper);border-radius:9px;padding:10px 12px;min-width:0}
+.gnums b{display:block;font:24px/1.1 var(--f-display)}
+.gnums span{font-size:12.5px;color:var(--muted)}
+.cite{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;border-top:1px dashed var(--line-strong);padding-top:12px}
+.cite span{flex:1 1 300px;font:12.5px/1.5 var(--f-mono);color:var(--muted);overflow-wrap:anywhere}
 .glist{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin-top:14px}
 .gitem{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
 .gitem .gt{font:17px/1.25 var(--f-display)}
@@ -279,10 +290,14 @@ const CATEGORIES = [
 // Courses with a built guidebook. Add an entry here (and a courses/<id>.json file) per new course.
 const COURSES = [
   {id:'strategic-thinking', title:'Strategic Thinking Skills', category:'business', subtopic:'Professional · Thinking Skills',
-   professor:'Stanley K. Ridgley', institution:'Drexel University', courseNo:'5913', lectures:24, file:'courses/strategic-thinking.json'}
+   professor:'Stanley K. Ridgley', institution:'Drexel University', courseNo:'5913', lectures:24, file:'courses/strategic-thinking.json'},
+  {id:'psi-dibble-2016', kind:'paper', title:'Parasocial Interaction and Parasocial Relationship', category:'culture', subtopic:'Media & Communication · Paper',
+   professor:'Dibble, Hartmann & Rosaen', institution:'Human Communication Research, 2016', courseNo:'2016', callno:'CUL · PAPER 2016 · DIB', lectures:7, file:'courses/psi-dibble-2016.json'}
 ];
 const CAT = Object.fromEntries(CATEGORIES.map(c=>[c.id,c]));
 const COURSE = Object.fromEntries(COURSES.map(c=>[c.id,c]));
+const isPaper = cid=>!!(COURSE[cid]&&COURSE[cid].kind==='paper');
+const UNIT = cid=>isPaper(cid)?'Part':'Lecture';
 
 /* ================= Utilities ================= */
 const $ = (s,r=document)=>r.querySelector(s);
@@ -419,15 +434,15 @@ async function renderHome(main){
     <div>
       <div class="eyebrow">Your commonplace book</div>
       <h1>Watching is the easy part. This is where it sticks.</h1>
-      <p>Each course gets study notes built from its guidebook, quizzes, cases Claude checks, a tutor, a highlighter, and a review deck that brings ideas back right before you'd forget them.</p>
+      <p>Each course or paper gets study notes built from its source, quizzes, cases Claude checks, a tutor, a highlighter, and a review deck that brings ideas back right before you'd forget them.</p>
     </div>
-    <div class="tip" style="margin:0">Routine that works: watch one lecture, then here: <b>read</b> the notes (5 min), take the <b>quiz</b>, do the <b>case</b> in your own words, and clear your <b>review</b> queue daily.</div>
+    <div class="tip" style="margin:0">Routine that works: watch one lecture (or read one part of a paper), then here: <b>read</b> the notes (5 min), take the <b>quiz</b>, do the <b>case</b> in your own words, and clear your <b>review</b> queue daily.</div>
   </section>
   <section class="today" aria-label="Today">
     <div class="tcard">
       <div class="eyebrow">Continue</div>
-      ${lastLec?`<h3>${esc(lastLec.title)}</h3><div class="sub">${esc(COURSE[last.cid].title)} · Lecture ${lastLec.n} of ${lastCourse.lectures.length}</div>
-        <div class="row"><a class="btn primary" href="#lec-${last.cid}-${lastLec.n}">Open lecture</a></div>`
+      ${lastLec?`<h3>${esc(lastLec.title)}</h3><div class="sub">${esc(COURSE[last.cid].title)} · ${UNIT(last.cid)} ${lastLec.n} of ${lastCourse.lectures.length}</div>
+        <div class="row"><a class="btn primary" href="#lec-${last.cid}-${lastLec.n}">Open ${UNIT(last.cid).toLowerCase()}</a></div>`
       :`<h3>Start with Lecture 1</h3><div class="sub">Strategic Thinking Skills is ready. Open it after you watch the first lecture.</div><div class="row"><a class="btn primary" href="#lec-strategic-thinking-1">Open Lecture 1</a></div>`}
     </div>
     <div class="tcard">
@@ -438,7 +453,7 @@ async function renderHome(main){
     </div>
     <div class="tcard">
       <div class="eyebrow">Progress</div>
-      <div class="big">${readLec}<span class="sub"> / ${totalLec} lectures read</span></div>
+      <div class="big">${readLec}<span class="sub"> / ${totalLec} lectures &amp; parts read</span></div>
       <div class="bar" style="--cat:var(--accent)"><b style="width:${totalLec?Math.round(readLec/totalLec*100):0}%"></b></div>
       <div class="sub">${st?`${st}-day study streak.`:'No streak yet. One review session a day starts one.'}</div>
     </div>
@@ -453,17 +468,17 @@ function catHtml(cat){
     <div class="cat-head"><span class="eyebrow">${cat.code}</span><h2 id="cat-${cat.id}">${cat.name}</h2><span class="desc">${esc(cat.desc)}</span></div>
     <div class="shelf">
       ${courses.map(c=>{const r=courseProgress(c.id,c.lectures);return `<a class="ccard" href="#course-${c.id}">
-        <div class="callno">${cat.code} ${esc(c.courseNo)} · ${esc(c.professor.split(' ').pop().slice(0,3).toUpperCase())}</div>
-        <h3>${esc(c.title)}</h3><div class="who">${esc(c.professor)} · ${esc(c.institution)}<br>${esc(c.subtopic)}</div>
+        <div class="callno">${c.callno?esc(c.callno):cat.code+' '+esc(c.courseNo)+' · '+esc(c.professor.split(' ').pop().slice(0,3).toUpperCase())}</div>
+        <h3>${esc(c.title)}</h3>${c.kind==='paper'?'<div><span class="badge">Academic paper</span></div>':''}<div class="who">${esc(c.professor)} · ${esc(c.institution)}<br>${esc(c.subtopic)}</div>
         <div class="bar"><b style="width:${Math.round(r/c.lectures*100)}%"></b></div>
-        <div class="meta"><span>${r}/${c.lectures} read</span><span>${dueCards(c.id).length} due</span></div></a>`}).join('')}
+        <div class="meta"><span>${r}/${c.lectures} ${c.kind==='paper'?'parts':''} read</span><span>${dueCards(c.id).length} due</span></div></a>`}).join('')}
       ${planned.map(w=>`<div class="ccard planned"><button class="x" data-unplan="${esc(w.id)}" aria-label="Remove ${esc(w.title)} from the watchlist">×</button>
         <div class="callno">${cat.code} · WATCHLIST</div><h3>${esc(w.title)}</h3>${w.prof?`<div class="who">${esc(w.prof)}</div>`:''}
-        <div class="tag">Waiting for its guidebook. Upload the PDF in chat to build it.</div></div>`).join('')}
+        <div class="tag">Waiting for its PDF. Upload it in chat to build it.</div></div>`).join('')}
       <form class="addform" data-cat="${cat.id}">
-        <label class="eyebrow" for="add-${cat.id}">Add a planned course</label>
-        <input id="add-${cat.id}" name="title" placeholder="Course title" maxlength="120" autocomplete="off">
-        <input id="add-${cat.id}-prof" name="prof" placeholder="Professor (optional)" maxlength="80" autocomplete="off">
+        <label class="eyebrow" for="add-${cat.id}">Add a planned course or paper</label>
+        <input id="add-${cat.id}" name="title" placeholder="Course or paper title" maxlength="120" autocomplete="off">
+        <input id="add-${cat.id}-prof" name="prof" placeholder="Professor or authors (optional)" maxlength="80" autocomplete="off">
         <div class="row"><button class="btn small" type="submit">Add to ${cat.name}</button></div>
       </form>
     </div></section>`}
@@ -484,23 +499,23 @@ async function renderCourse(main,cid,tab){
   main.innerHTML=`
     <div class="crumbs"><a href="#home">Library</a><span>/</span><span>${cat.name}</span></div>
     <div class="chead" style="--cat:var(--c-${cat.id})">
-      <div><div class="callno">${cat.code} ${esc(course.courseNo)} · ${esc(course.subtopic)}</div>
-        <h1>${esc(course.title)}</h1><div class="muted">${esc(course.professor)}, ${esc(course.institution)} · ${course.lectures.length} lectures</div>
+      <div><div class="callno">${meta.callno?esc(meta.callno):cat.code+' '+esc(course.courseNo)} · ${esc(course.subtopic)}</div>
+        <h1>${esc(course.title)}</h1><div class="muted">${esc(course.professor)}, ${esc(course.institution)} · ${course.lectures.length} ${UNIT(cid).toLowerCase()}s${course.year&&isPaper(cid)?" · "+course.year:""}</div>
         <p class="blurb">${esc(course.blurb)}</p></div>
       <div class="stats">
-        <div class="stat"><div class="v">${read}/${course.lectures.length}</div><div class="l">lectures read</div></div>
+        <div class="stat"><div class="v">${read}/${course.lectures.length}</div><div class="l">${UNIT(cid).toLowerCase()}s read</div></div>
         <div class="stat"><div class="v">${avg==null?'–':avg+'%'}</div><div class="l">avg. quiz best</div></div>
-        <div class="stat"><div class="v">${cs.examBest==null?'–':cs.examBest+'/'+cs.examOf}</div><div class="l">final exam best</div></div>
+        <div class="stat"><div class="v">${cs.examBest==null?'–':cs.examBest+'/'+cs.examOf}</div><div class="l">${isPaper(cid)?"full test best":"final exam best"}</div></div>
       </div>
     </div>
     <div class="tabs" role="tablist">
-      ${[['lectures','Lectures'],['review','Review ('+dueCards(cid).length+')'],['exam','Final exam'],['glossary','Glossary'],['book','My commonplace book']].map(([k,l])=>`<button role="tab" aria-selected="${k===tab}" class="${k===tab?'on':''}" data-tab="${k}">${l}</button>`).join('')}
+      ${[['lectures',UNIT(cid)+'s'],['review','Review ('+dueCards(cid).length+')'],['exam',isPaper(cid)?'Full test':'Final exam'],['glossary','Glossary'],['book','My commonplace book']].map(([k,l])=>`<button role="tab" aria-selected="${k===tab}" class="${k===tab?'on':''}" data-tab="${k}">${l}</button>`).join('')}
     </div>
     <div id="ctab"></div>`;
   $$('.tabs button',main).forEach(b=>b.addEventListener('click',()=>{location.hash='course-'+cid+(b.dataset.tab==='lectures'?'':'-'+b.dataset.tab)}));
   const host=$('#ctab');
   if(tab==='lectures'){
-    host.innerHTML=`<div class="llist">${course.lectures.map(l=>{const s=state.lectures[lk(cid,l.n)]||{};
+    host.innerHTML=glanceHtml(course)+`<div class="llist">${course.lectures.map(l=>{const s=state.lectures[lk(cid,l.n)]||{};
       const hl=(state.highlights[lk(cid,l.n)]||[]).length;const ca=Object.values(s.caseAns||{}).filter(x=>x&&x.trim()).length;
       return `<a class="litem${s.read?' read':''}" href="#lec-${cid}-${l.n}"><span class="lnum">${l.n}</span><span style="min-width:0">
         <div class="t">${esc(l.title)}</div><div class="h">${esc(l.hook)}</div>
@@ -521,12 +536,20 @@ function renderGlossary(host,course){
   draw('');$('#gq').addEventListener('input',e=>draw(e.target.value));
 }
 
+function glanceHtml(course){const g=course.glance;if(!g)return '';
+  return `<section class="glance" aria-label="Paper at a glance"><div class="row"><span class="eyebrow">Paper at a glance</span>${course.doi?`<a class="small" style="margin-left:auto" href="${esc(course.doi)}" target="_blank" rel="noopener">Original paper ↗</a>`:''}</div>
+    <div class="g2"><div><h4>The question</h4><p>${esc(g.question)}</p></div><div><h4>The answer</h4><p>${esc(g.answer)}</p></div></div>
+    <div><h4>How they tested it</h4><p>${esc(g.method)}</p></div>
+    <div class="gnums">${g.numbers.map(([v,l])=>`<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>
+    <div><h4>Verdict</h4><p>${esc(g.verdict)}</p></div>
+    <div class="cite"><span>${esc(g.citation)}</span><button class="btn small" type="button" onclick="copyText(${esc(JSON.stringify(g.citation))},this.parentElement)">Copy APA citation</button></div>
+    <p class="small muted">Suggested route: read this box, then one part a day. Part 1 is the map; Part 7 teaches you to read it critically.</p></section>`}
 function bookMarkdown(course){
   let out=`# ${course.title} — my commonplace book\n${course.professor}\n\n`;
   course.lectures.forEach(l=>{const k=lk(course.id,l.n);const s=state.lectures[k]||{};const hl=state.highlights[k]||[];const ai=state.aiTerms[k]||[];
     const ca=s.caseAns||{};const hasCase=Object.values(ca).some(x=>x&&x.trim());
     if(!hl.length&&!ai.length&&!(s.notes||'').trim()&&!hasCase)return;
-    out+=`## Lecture ${l.n}: ${l.title}\n\n`;
+    out+=`## ${UNIT(course.id)} ${l.n}: ${l.title}\n\n`;
     if(hl.length)out+='Highlights:\n'+hl.map(h=>'> '+h.text).join('\n')+'\n\n';
     if(ai.length)out+='My terms:\n'+ai.map(t=>`- **${t.term}**: ${t.definition}`).join('\n')+'\n\n';
     if((s.notes||'').trim())out+='Notes:\n'+s.notes.trim()+'\n\n';
@@ -536,7 +559,7 @@ function renderBook(host,course){
   const md0=bookMarkdown(course);const parts=[];
   course.lectures.forEach(l=>{const k=lk(course.id,l.n);const s=state.lectures[k]||{};const hl=state.highlights[k]||[];const ai=state.aiTerms[k]||[];
     if(!hl.length&&!ai.length&&!(s.notes||'').trim())return;
-    parts.push(`<section><div class="eyebrow">Lecture ${l.n}</div><h3><a href="#lec-${course.id}-${l.n}" style="color:inherit;text-decoration:none">${esc(l.title)}</a></h3>
+    parts.push(`<section><div class="eyebrow">${UNIT(course.id)} ${l.n}</div><h3><a href="#lec-${course.id}-${l.n}" style="color:inherit;text-decoration:none">${esc(l.title)}</a></h3>
       ${hl.map(h=>`<div class="hlitem">${esc(h.text)}</div>`).join('')}
       ${ai.map(t=>`<div class="small"><b>${esc(t.term)}</b>: ${esc(t.definition)} <span class="badge ai">AI</span></div>`).join('')}
       ${(s.notes||'').trim()?`<div class="note" style="margin-top:8px">${esc(s.notes.trim())}</div>`:''}</section>`)});
@@ -568,8 +591,8 @@ function renderExam(host,course){
   const readL=course.lectures.filter(l=>(state.lectures[lk(course.id,l.n)]||{}).read);
   const pool=(readL.length>=4?readL:course.lectures).flatMap(l=>l.quiz.map(q=>({...q,n:l.n})));
   const qs=shuffle(pool).slice(0,20);
-  host.innerHTML=`<p class="muted" style="max-width:66ch">${qs.length} random questions ${readL.length>=4?`from the ${readL.length} lectures you've marked read`:'from the whole course (mark at least 4 lectures read to limit it to those)'}. Mixed order on purpose: retrieving ideas out of sequence is what makes them stick.</p>
-    <div id="exres"></div><div id="exq">${quizHtml(qs,(q)=>'Lecture '+q.n)}</div><div class="row"><button class="btn" id="exnew">New exam</button></div>`;
+  host.innerHTML=`<p class="muted" style="max-width:66ch">${qs.length} random questions ${readL.length>=4?`from the ${readL.length} ${UNIT(course.id).toLowerCase()}s you've marked read`:'from the whole '+(isPaper(course.id)?'paper':'course')+' (mark at least 4 '+UNIT(course.id).toLowerCase()+'s read to limit it to those)'}. Mixed order on purpose: retrieving ideas out of sequence is what makes them stick.</p>
+    <div id="exres"></div><div id="exq">${quizHtml(qs,(q)=>UNIT(course.id)+' '+q.n)}</div><div class="row"><button class="btn" id="exnew">New exam</button></div>`;
   $('#exnew').onclick=()=>renderExam(host,course);
   bindQuiz(host,qs,course.id,c=>{const cs=state.courses[course.id]||(state.courses[course.id]={});
     if(cs.examBest==null||c>cs.examBest){cs.examBest=c;cs.examOf=qs.length}markActivity();save();refreshChrome();
@@ -629,11 +652,11 @@ async function renderLecture(main,cid,n){
   const tabs=[['read','Study notes'],['quiz','Quiz'],['case','Case'],['notes','My notes']];
   main.innerHTML=`
     <div class="crumbs"><a href="#home">Library</a><span>/</span><span>${cat.name}</span><span>/</span><a href="#course-${cid}">${esc(course.title)}</a></div>
-    <div class="lhead"><div class="callno" style="--cat:var(--c-${cat.id});color:var(--cat)">Lecture ${n} of ${course.lectures.length}${s.read?' · read ✓':''}</div>
+    <div class="lhead"><div class="callno" style="--cat:var(--c-${cat.id});color:var(--cat)">${UNIT(cid)} ${n} of ${course.lectures.length}${s.read?' · read ✓':''}</div>
       <h1>${esc(lec.title)}</h1><p class="hook">${esc(lec.hook)}</p></div>
     <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${k===lectureTab}" class="${k===lectureTab?'on':''}" data-t="${k}">${l}${k==='quiz'&&s.quizBest!=null?` · ${s.quizBest}/${lec.quiz.length}`:''}</button>`).join('')}</div>
     <div id="ltab"></div>
-    <div class="lnav">${n>1?`<a class="btn ghost" href="#lec-${cid}-${n-1}">← Lecture ${n-1}</a>`:'<span></span>'}${n<course.lectures.length?`<a class="btn ghost" href="#lec-${cid}-${n+1}">Lecture ${n+1} →</a>`:'<span></span>'}</div>`;
+    <div class="lnav">${n>1?`<a class="btn ghost" href="#lec-${cid}-${n-1}">← ${UNIT(cid)} ${n-1}</a>`:'<span></span>'}${n<course.lectures.length?`<a class="btn ghost" href="#lec-${cid}-${n+1}">${UNIT(cid)} ${n+1} →</a>`:'<span></span>'}</div>`;
   $$('.tabs button',main).forEach(b=>b.addEventListener('click',()=>{lectureTab=b.dataset.t;render()}));
   const host=$('#ltab');
   if(lectureTab==='read')renderRead(host,course,lec);
@@ -751,7 +774,7 @@ async function defineTerm(course,lec,text,ctx){
   if(defining){toast('Still looking up the last one…');return}
   if(!sampleApi){toast('AI definitions aren\'t available in this view');return}
   defining=true;toast('Looking up a definition…');
-  const prompt=`You write glossary cards for a lifelong learner's study notes on the course "${course.title}" (The Great Courses, ${course.professor}), lecture "${lec.title}".
+  const prompt=`You write glossary cards for a lifelong learner's study notes on the ${isPaper(course.id)?'academic paper':'course'} "${course.title}" (${course.professor}), ${UNIT(course.id).toLowerCase()} "${lec.title}".
 Passage the term was selected from (use it to pick the right sense of the word):
 """${ctx.slice(0,600)}"""
 Define: "${text}"
@@ -796,7 +819,7 @@ async function checkCase(course,lec,i,answer,el,btn){
   if(answer.trim().split(/\s+/).length<15){toast('Write at least a few sentences first');return}
   btn.disabled=true;btn.textContent='Checking…';const out=$('[data-fb]',el);
   out.innerHTML='<div class="aifb"><span class="lab">AI feedback</span><p class="muted">Reading your answer…</p></div>';
-  const prompt=`You are a demanding but fair tutor for an adult learner taking the course "${course.title}" (${course.professor}). They are doing an applied case to make the lecture "${lec.title}" stick.
+  const prompt=`You are a demanding but fair tutor for an adult learner studying the ${isPaper(course.id)?'academic paper':'course'} "${course.title}" (${course.professor}). They are doing an applied case to make the ${UNIT(course.id).toLowerCase()} "${lec.title}" stick.
 Lecture takeaways: ${lec.takeaways.join(' | ')}
 Key terms: ${lec.terms.map(t=>t.term).join(', ')}
 
@@ -821,8 +844,8 @@ Under 200 words. Credit valid ideas that differ from the reference.`;
 
 function renderNotes(host,course,lec){
   const s=L(course.id,lec.n);
-  host.innerHTML=`<div style="max-width:780px"><p class="muted">Write the lecture back in your own words. Explaining it without looking is the single best test of whether you understood it. Notes save automatically and show up in your commonplace book.</p>
-    <label class="eyebrow" for="nt-${lec.n}">Notes · Lecture ${lec.n}</label>
+  host.innerHTML=`<div style="max-width:780px"><p class="muted">Write it back in your own words. Explaining it without looking is the single best test of whether you understood it. Notes save automatically and show up in your commonplace book.</p>
+    <label class="eyebrow" for="nt-${lec.n}">Notes · ${UNIT(course.id)} ${lec.n}</label>
     <textarea class="notes" id="nt-${lec.n}" placeholder="Three things I'd tell a friend about this lecture…">${esc(s.notes||'')}</textarea>
     <div class="row" style="margin-top:8px"><span class="saved" id="nsv"></span>${sampleApi?'<button class="btn small" id="nquiz">Have the tutor quiz me on my notes</button>':''}</div></div>`;
   const ta=$('textarea',host);let t;ta.addEventListener('input',()=>{s.notes=ta.value;$('#nsv').textContent='Saving…';clearTimeout(t);t=setTimeout(()=>{save();$('#nsv').textContent='Saved'},600)});
@@ -845,9 +868,10 @@ const Tutor=(()=>{
   const key=()=>'commonplace-tutor-'+((curView&&curView.cid)||'general');
   const loadT=()=>{try{turns=JSON.parse(localStorage.getItem(key())||'[]');if(!Array.isArray(turns))turns=[]}catch(e){turns=[]}};
   const saveT=()=>{try{localStorage.setItem(key(),JSON.stringify(turns.slice(-30)))}catch(e){}};
-  const label=()=>{const v=curView||{};if(v.v==='lecture')return 'Lecture '+v.n+(lectureTab!=='read'?' ('+lectureTab+')':'');if(v.v==='course')return COURSE[v.cid].title;if(v.v==='review')return 'Review';return 'Library'};
+  const label=()=>{const v=curView||{};if(v.v==='lecture')return UNIT(v.cid)+' '+v.n+(lectureTab!=='read'?' ('+lectureTab+')':'');if(v.v==='course')return COURSE[v.cid].title;if(v.v==='review')return 'Review';return 'Library'};
   const subject=()=>{const v=curView||{};return v.cid?COURSE[v.cid].title+' · '+COURSE[v.cid].professor:'all your courses'};
-  const RULES=()=>`You are a sharp, patient tutor inside "The Commonplace", a personal study app where an adult lifelong learner reviews The Great Courses lectures so the ideas stick. Current course: ${subject()}.
+  const RULES=()=>`You are a sharp, patient tutor inside "The Commonplace", a personal study app where an adult lifelong learner studies The Great Courses lectures and academic papers so the ideas stick. Current ${curView&&isPaper(curView.cid)?'paper':'course'}: ${subject()}.
+- For academic papers: explain methods and statistics in plain words (what was measured, what a number means in practice), and separate what the authors showed from what they merely argue.
 How to answer:
 - Plain American English, short sentences, like a smart friend. Define any technical term the first time.
 - Ground answers in the course material on screen when it's included; if your general knowledge differs, say so and follow the course, noting the difference.

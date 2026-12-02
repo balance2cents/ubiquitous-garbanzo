@@ -7,4 +7,4 @@ https://claude.ai/artifact/QLQ1tnHQbotSfiupicEFSx
 - `content/*.py` holds course content written with the small `L()` DSL in `content/_dsl.py`.
 - `python3 build.py` turns content into `courses/<id>.json`, which the page fetches.
 
-To add a course: write its content modules, add an entry to `COURSES` in `build.py` and in `index.html`, run the build, and republish with the new JSON file in `files`.
+To add a course or paper (set "kind": "paper" and add a GLANCE dict for papers): write its content modules, add an entry to `COURSES` in `build.py` and in `index.html`, run the build, and republish with the new JSON file in `files`.

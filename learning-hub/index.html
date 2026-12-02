@@ -9,7 +9,7 @@
   --paper:#EDF0EE; --card:#FAFBFA; --ink:#17201C; --muted:#5A6762; --faint:#8A9690; --line:#D3DBD7; --line-strong:#B9C4BF;
   --accent:#1F5A4C; --accent-ink:#FFFFFF; --accent-soft:#DAE9E3; --good:#2D7A4E; --good-soft:#DCEFE3; --bad:#B0403A; --bad-soft:#F6E0DE;
   --hl:#F3E37C; --hl-ink:#17201C; --ai:#6A55B8;
-  --c-business:#A8661F; --c-culture:#8A4C7D; --c-history:#94502F; --c-philosophy:#4C59A3; --c-science:#1D7A80;
+  --c-business:#A8661F; --c-media:#B4325A; --c-psychology:#2F6F9E; --c-culture:#8A4C7D; --c-history:#94502F; --c-philosophy:#4C59A3; --c-science:#1D7A80;
   --shadow:0 1px 2px rgba(20,32,28,.06),0 6px 18px -10px rgba(20,32,28,.22);
   --f-display:'Young Serif',Georgia,'Times New Roman',serif;
   --f-body:'Instrument Sans',-apple-system,'Segoe UI',Roboto,sans-serif;
@@ -19,13 +19,13 @@
   --paper:#111715; --card:#19211E; --ink:#E3EAE6; --muted:#9DAAA4; --faint:#6E7B75; --line:#2B3531; --line-strong:#3B4742;
   --accent:#72C6AC; --accent-ink:#0D2620; --accent-soft:#1D3A32; --good:#5BBF86; --good-soft:#163323; --bad:#E07A72; --bad-soft:#3A1D1B;
   --hl:#6A5C17; --hl-ink:#F4EFD6; --ai:#A897F0;
-  --c-business:#E0A157; --c-culture:#D08BC2; --c-history:#D99068; --c-philosophy:#98A4EC; --c-science:#5CC3C9;
+  --c-business:#E0A157; --c-media:#F07A9B; --c-psychology:#7FB9DE; --c-culture:#D08BC2; --c-history:#D99068; --c-philosophy:#98A4EC; --c-science:#5CC3C9;
   --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 22px -12px rgba(0,0,0,.6); color-scheme:dark}}
 :root[data-theme="dark"]{
   --paper:#111715; --card:#19211E; --ink:#E3EAE6; --muted:#9DAAA4; --faint:#6E7B75; --line:#2B3531; --line-strong:#3B4742;
   --accent:#72C6AC; --accent-ink:#0D2620; --accent-soft:#1D3A32; --good:#5BBF86; --good-soft:#163323; --bad:#E07A72; --bad-soft:#3A1D1B;
   --hl:#6A5C17; --hl-ink:#F4EFD6; --ai:#A897F0;
-  --c-business:#E0A157; --c-culture:#D08BC2; --c-history:#D99068; --c-philosophy:#98A4EC; --c-science:#5CC3C9;
+  --c-business:#E0A157; --c-media:#F07A9B; --c-psychology:#7FB9DE; --c-culture:#D08BC2; --c-history:#D99068; --c-philosophy:#98A4EC; --c-science:#5CC3C9;
   --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 22px -12px rgba(0,0,0,.6); color-scheme:dark}
 
 *{box-sizing:border-box}
@@ -215,6 +215,12 @@ textarea:focus{outline:2px solid var(--accent);outline-offset:0;border-color:tra
 
 /* glossary / notes book */
 .search{width:100%;max-width:380px;border:1px solid var(--line-strong);background:var(--card);color:var(--ink);border-radius:8px;padding:8px 12px;font:inherit;font-size:14px}
+.topics{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:14px 0 26px;display:flex;flex-direction:column;gap:10px}
+.tgroup{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tcat{border:0;background:none;font:600 11px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--cat);padding:6px 6px 6px 0;min-width:84px;text-align:left}
+.tchip{border:1px solid var(--line-strong);background:var(--paper);color:var(--ink);border-radius:99px;padding:5px 11px;font-size:13px}
+.tchip small{font:11px/1 var(--f-mono);margin-left:6px;opacity:.75}
+.tchip.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .glance{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:22px;display:grid;gap:14px;box-shadow:var(--shadow)}
 .glance .g2{display:grid;grid-template-columns:1fr 1fr;gap:14px 22px}
 @media (max-width:720px){.glance .g2{grid-template-columns:1fr}}
@@ -282,6 +288,8 @@ textarea:focus{outline:2px solid var(--accent);outline-offset:0;border-color:tra
 /* ================= Catalog ================= */
 const CATEGORIES = [
   {id:'business', name:'Business', code:'BUS', desc:'Strategy, management, money and decisions.'},
+  {id:'media', name:'Media', code:'MED', desc:'Fans, celebrities, platforms, brands and how media shape relationships.'},
+  {id:'psychology', name:'Psychology', code:'PSY', desc:'Mind, behavior, emotion and decision-making.'},
   {id:'culture', name:'Culture', code:'CUL', desc:'Art, music, literature, language and ideas in society.'},
   {id:'history', name:'History', code:'HIS', desc:'Civilizations, wars, turning points and the people behind them.'},
   {id:'philosophy', name:'Philosophy', code:'PHI', desc:'Ethics, mind, meaning and how to think.'},
@@ -289,10 +297,20 @@ const CATEGORIES = [
 ];
 // Courses with a built guidebook. Add an entry here (and a courses/<id>.json file) per new course.
 const COURSES = [
-  {id:'strategic-thinking', title:'Strategic Thinking Skills', category:'business', subtopic:'Professional · Thinking Skills',
+  {id:'strategic-thinking', short:'Strategic Thinking', title:'Strategic Thinking Skills', category:'business', subtopic:'Professional · Thinking Skills',
    professor:'Stanley K. Ridgley', institution:'Drexel University', courseNo:'5913', lectures:24, file:'courses/strategic-thinking.json'},
-  {id:'psi-dibble-2016', kind:'paper', title:'Parasocial Interaction and Parasocial Relationship', category:'culture', subtopic:'Media & Communication · Paper',
-   professor:'Dibble, Hartmann & Rosaen', institution:'Human Communication Research, 2016', courseNo:'2016', callno:'CUL · PAPER 2016 · DIB', lectures:7, file:'courses/psi-dibble-2016.json'}
+  {id:'psi-dibble-2016', kind:'paper', short:'PSI vs. PSR (2016)', title:'Parasocial Interaction and Parasocial Relationship', category:'media', subtopic:'Parasocial research · Paper',
+   professor:'Dibble, Hartmann & Rosaen', institution:'Human Communication Research, 2016', courseNo:'2016', callno:'MED · PAPER 2016 · DIB', lectures:7, file:'courses/psi-dibble-2016.json'},
+  {id:'psr-meta-2020', kind:'paper', short:'PSR meta-analysis (2020)', title:'Antecedents and Effects of Parasocial Relationships', category:'media', subtopic:'Parasocial research · Meta-analysis',
+   professor:'Tukachinsky, Walter & Saucier', institution:'Journal of Communication, 2020', courseNo:'2020', callno:'MED · PAPER 2020 · TUK', lectures:5, file:'courses/psr-meta-2020.json'},
+  {id:'kpop-ads-2024', kind:'paper', short:'K-pop idols & ads (2024)', title:'K-pop Idols, Self-Presentation and Paid Ads', category:'media', subtopic:'Fans & idols · Paper',
+   professor:'Peinado & Shim', institution:'Computers in Human Behavior, 2024', courseNo:'2024', callno:'MED · PAPER 2024 · PEI', lectures:5, file:'courses/kpop-ads-2024.json'},
+  {id:'comeback-2022', kind:'paper', short:'Comeback idols (2022)', title:'Comeback K-pop Performers and Live Streams', category:'media', subtopic:'Fans & idols · Paper',
+   professor:'Ma, Song, Zhou, Chong & Xiong', institution:'Frontiers in Psychology, 2022', courseNo:'2022', callno:'MED · PAPER 2022 · MA', lectures:4, file:'courses/comeback-2022.json'},
+  {id:'moral-decoupling-2013', kind:'paper', short:'Moral decoupling (2013)', title:'Moral Decoupling: Admire and Admonish', category:'media', subtopic:'Celebrity scandals · Paper',
+   professor:'Bhattacharjee, Berman & Reed', institution:'Journal of Consumer Research, 2013', courseNo:'2013', callno:'MED · PAPER 2013 · BHA', lectures:5, file:'courses/moral-decoupling-2013.json'},
+  {id:'brand-community-2001', kind:'paper', short:'Brand community (2001)', title:'Brand Community', category:'media', subtopic:'Brands & fandom · Paper',
+   professor:'Muniz & O\u2019Guinn', institution:'Journal of Consumer Research, 2001', courseNo:'2001', callno:'MED · PAPER 2001 · MUN', lectures:5, file:'courses/brand-community-2001.json'}
 ];
 const CAT = Object.fromEntries(CATEGORIES.map(c=>[c.id,c]));
 const COURSE = Object.fromEntries(COURSES.map(c=>[c.id,c]));
@@ -329,7 +347,7 @@ async function copyText(text, fallbackHost){
 
 /* ================= State + sync ================= */
 const LS_KEY='commonplace-state-v1';
-const BLANK = ()=>({lectures:{},highlights:{},aiTerms:{},cards:{},watchlist:[],courses:{},last:null,activity:{}});
+const BLANK = ()=>({lectures:{},highlights:{},aiTerms:{},cards:{},watchlist:[],courses:{},last:null,activity:{},reviewTopics:[]});
 function loadLocal(){try{return JSON.parse(localStorage.getItem(LS_KEY)||'null')}catch(e){return null}}
 function saveLocal(){try{localStorage.setItem(LS_KEY,JSON.stringify(state))}catch(e){}}
 function normalize(s){const b=BLANK();s=JSON.parse(JSON.stringify(s||{}));for(const k in b){if(s[k]==null)s[k]=b[k]}return s}
@@ -418,7 +436,10 @@ async function render(){
   if(keepScroll)window.scrollTo(0,y);
 }
 window.addEventListener('hashchange',()=>{if(parseHash().v==='lecture')lectureTab='read';render();window.scrollTo(0,0)});
-function refreshChrome(){const n=Object.keys(cache).length?dueCards().filter(id=>cardContent(id)).length:dueCards().length;const p=$('#due-pill');p.textContent=n;p.classList.toggle('zero',!n)}
+const activeTopics=()=>(state.reviewTopics||[]).filter(id=>COURSE[id]);
+const inTopics=cid=>{const t=activeTopics();return !t.length||t.includes(cid)};
+const dueInTopics=()=>dueCards().filter(id=>inTopics(id.split(':')[1]));
+function refreshChrome(){const n=dueInTopics().filter(id=>!cache[id.split(':')[1]]||cardContent(id)).length;const p=$('#due-pill');p.textContent=n;p.classList.toggle('zero',!n)}
 
 /* ================= Home ================= */
 function courseProgress(cid,total){let read=0;for(let i=1;i<=total;i++)if((state.lectures[lk(cid,i)]||{}).read)read++;return read}
@@ -426,7 +447,7 @@ async function renderHome(main){
   const last=state.last&&COURSE[state.last.cid]?state.last:null;
   const totalLec=COURSES.reduce((a,c)=>a+c.lectures,0);
   const readLec=COURSES.reduce((a,c)=>a+courseProgress(c.id,c.lectures),0);
-  const due=dueCards().length; const st=streak();
+  const due=dueInTopics().length; const st=streak(); const nTopics=activeTopics().length;
   let lastCourse=null; if(last){try{lastCourse=await getCourse(last.cid)}catch(e){}}
   const lastLec=lastCourse?lastCourse.lectures[last.n-1]:null;
   main.innerHTML=`
@@ -448,7 +469,7 @@ async function renderHome(main){
     <div class="tcard">
       <div class="eyebrow">Review queue</div>
       <div class="big">${due} <span class="sub">card${due===1?'':'s'} due</span></div>
-      <div class="sub">${Object.keys(state.cards).length?`${Object.keys(state.cards).length} cards in your deck. Mark a lecture as read to add its key terms; missed quiz questions join automatically.`:'Empty for now. Mark a lecture as read and its key terms join the deck.'}</div>
+      <div class="sub">${nTopics?`Filtered to ${nTopics} topic${nTopics>1?'s':''} (change on the Review page). `:''}${Object.keys(state.cards).length?`${Object.keys(state.cards).length} cards in your deck. Mark a lecture as read to add its key terms; missed quiz questions join automatically.`:'Empty for now. Mark a lecture as read and its key terms join the deck.'}</div>
       <div class="row"><a class="btn${due?' primary':''}" href="#review">${due?'Review now':'Open review'}</a></div>
     </div>
     <div class="tcard">
@@ -543,7 +564,7 @@ function glanceHtml(course){const g=course.glance;if(!g)return '';
     <div class="gnums">${g.numbers.map(([v,l])=>`<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>
     <div><h4>Verdict</h4><p>${esc(g.verdict)}</p></div>
     <div class="cite"><span>${esc(g.citation)}</span><button class="btn small" type="button" onclick="copyText(${esc(JSON.stringify(g.citation))},this.parentElement)">Copy APA citation</button></div>
-    <p class="small muted">Suggested route: read this box, then one part a day. Part 1 is the map; Part 7 teaches you to read it critically.</p></section>`}
+    <p class="small muted">Suggested route: read this box, then one part a day. Part 1 is the map; the last part teaches you to read it critically.</p></section>`}
 function bookMarkdown(course){
   let out=`# ${course.title} — my commonplace book\n${course.professor}\n\n`;
   course.lectures.forEach(l=>{const k=lk(course.id,l.n);const s=state.lectures[k]||{};const hl=state.highlights[k]||[];const ai=state.aiTerms[k]||[];
@@ -601,22 +622,50 @@ function renderExam(host,course){
 }
 
 /* ================= Review ================= */
+function topicPickerHtml(){
+  const ids=new Set(Object.keys(state.cards).map(id=>id.split(':')[1]));
+  const withCards=COURSES.filter(c=>ids.has(c.id));
+  if(withCards.length<2&&!activeTopics().length)return '';
+  const sel=activeTopics(), all=!sel.length;
+  const dueBy=cid=>dueCards(cid).length;
+  const cats=CATEGORIES.filter(cat=>withCards.some(c=>c.category===cat.id));
+  return `<section class="topics" aria-label="Review topics">
+    <div class="row"><span class="eyebrow">Today's topics</span><span class="small muted">Pick what to review so unrelated ideas don't get mixed.</span>
+      <button class="tchip${all?' on':''}" data-topics-all style="margin-left:auto">All topics</button></div>
+    ${cats.map(cat=>`<div class="tgroup" style="--cat:var(--c-${cat.id})"><button class="tcat" data-topic-cat="${cat.id}" title="Review only ${cat.name}">${cat.name}</button>
+      ${withCards.filter(c=>c.category===cat.id).map(c=>`<button class="tchip${!all&&sel.includes(c.id)?' on':''}" data-topic="${c.id}" aria-pressed="${!all&&sel.includes(c.id)}">${esc(c.short||c.title)}<small>${dueBy(c.id)} due</small></button>`).join('')}</div>`).join('')}
+  </section>`}
+function bindTopicPicker(main){
+  const setTopics=list=>{state.reviewTopics=list;save();refreshChrome();render()};
+  const b=$('[data-topics-all]',main);if(b)b.onclick=()=>setTopics([]);
+  $$('[data-topic]',main).forEach(el=>el.onclick=()=>{const id=el.dataset.topic;const cur=activeTopics();
+    if(!cur.length)return setTopics([id]);
+    const next=cur.includes(id)?cur.filter(x=>x!==id):cur.concat(id);setTopics(next)});
+  $$('[data-topic-cat]',main).forEach(el=>el.onclick=()=>{const ids=new Set(Object.keys(state.cards).map(id=>id.split(':')[1]));
+    const inCat=COURSES.filter(c=>c.category===el.dataset.topicCat&&ids.has(c.id)).map(c=>c.id);
+    const cur=activeTopics();const same=cur.length===inCat.length&&inCat.every(x=>cur.includes(x));setTopics(same?[]:inCat)});
+}
 async function renderReview(main,cid,embedded){
   // make sure the courses behind the cards are loaded
   const ids=new Set(Object.keys(state.cards).map(id=>id.split(':')[1]));
   for(const c of ids){if(COURSE[c])try{await getCourse(c)}catch(e){}}
   refreshChrome();
-  let queue=shuffle(dueCards(cid).filter(id=>cardContent(id)));
-  const total=Object.keys(state.cards).filter(id=>!cid||id.split(':')[1]===cid);
+  const pick=!embedded&&!cid;
+  const keep=id=>pick?inTopics(id.split(':')[1]):true;
+  let queue=shuffle(dueCards(cid).filter(id=>keep(id)&&cardContent(id)));
+  const total=Object.keys(state.cards).filter(id=>(!cid||id.split(':')[1]===cid)&&keep(id));
+  const otherDue=pick?dueCards().filter(id=>!keep(id)).length:0;
   const boxCounts=[1,2,3,4,5].map(b=>total.filter(id=>state.cards[id].box===b).length);
   const maxB=Math.max(1,...boxCounts);
   const head=embedded?'':`<div class="crumbs"><a href="#home">Library</a><span>/</span><span>Review</span></div><h1 style="font-size:34px;margin-bottom:6px">Review</h1>`;
   main.innerHTML=`<div class="rv">${head}
     <p class="muted">Cards come back on a widening schedule: forget one and it returns tomorrow; know it and it waits longer (1, 3, 7, 16, then 35 days).</p>
+    ${pick?topicPickerHtml():''}
     <div class="boxes" aria-hidden="true">${boxCounts.map(c=>`<div style="height:${Math.round(c/maxB*100)}%"><span>${c}</span></div>`).join('')}</div>
     <div class="boxlab">${['New/forgot','1 day','3 days','7 days','16+ days'].map(s=>`<span>${s}</span>`).join('')}</div>
-    <p class="small muted" style="margin-top:8px">${total.length} cards in deck · <b id="rv-left">${queue.length}</b> due now</p>
+    <p class="small muted" style="margin-top:8px">${total.length} cards in deck · <b id="rv-left">${queue.length}</b> due now${otherDue?` · ${otherDue} more in other topics`:''}</p>
     <div id="rv-card"></div></div>`;
+  if(pick)bindTopicPicker(main);
   const slot=$('#rv-card',main);
   const next=()=>{
     $('#rv-left',main).textContent=queue.length;

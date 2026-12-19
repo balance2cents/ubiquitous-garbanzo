@@ -106,12 +106,12 @@ function parseCapture(raw,ctxFolder){
 function saveCapture(raw,ctxFolder){
   const p=parseCapture(raw,ctxFolder);
   if(p.kind==="note"){
-    const id=createNote(p.folder,p.text.slice(0,80),"");
+    const id=createNote(null,p.text.slice(0,80),"");
     render();
-    toast(`Note saved to ${p.folder?fLabel(p.folder):"Inbox"}`,{act:"open-note",label:"Open",data:`data-id="${id}"`});
+    toast(`Note saved to Inbox`,{act:"open-note",label:"Open",data:`data-id="${id}"`});
     return {p,id};
   }
-  const fields={text:p.text,folder:p.folder,lane:p.folder?laneOf(p.folder):null,date:p.date,due:p.due,dur:p.dur,rec:p.rec};
+  const fields={text:p.text,folder:p.folder,lane:p.folder?laneOf(p.folder):null,date:p.date,due:p.due,dur:p.dur,rec:p.rec,inbox:true};
   if(p.kind==="idea"){fields.kind="idea";if(!p.folder)fields.someday=true;}
   const t=addTask(fields,{render:false});
   if(t&&p.time&&(p.date||today())){
@@ -120,7 +120,7 @@ function saveCapture(raw,ctxFolder){
     update("tasks",s=>{const x=s.items.find(i=>i.id===t.id);if(x)x.date=date;},{noUndo:true,render:false});
   }
   render();
-  const bits=[p.kind==="idea"?"Idea":"Task",p.folder?"→ "+fLabel(p.folder):"→ Inbox"];
+  const bits=[p.kind==="idea"?"Idea":"Task","→ Inbox"+(p.folder?" + "+fLabel(p.folder):"")];
   if(p.date)bits.push(fmtLong(p.date)+(p.time?" "+p.time:"")); if(p.dur)bits.push(hm(p.dur)); if(p.due)bits.push("due "+fmt(p.due)); if(p.rec)bits.push("repeats");
   toast(bits.join(" · "),{act:"undo",label:"Undo"});
   return {p,t};
@@ -345,7 +345,7 @@ function suggestFocus(date){
 }
 function candidatesFor(date,folderId,preset){
   const scheduled=new Set(); for(let i=-1;i<7;i++)dayBlocks(addDays(date,i)).forEach(b=>{if(b.taskId&&!b.done)scheduled.add(b.taskId);if(b.hw)scheduled.add(b.hw.iid);});
-  const ok=t=>!t.done&&!t.someday&&t.kind!=="idea"&&!depBlocked(t)&&!scheduled.has(t.id)&&(!t.date||t.date<=addDays(date,2));
+  const ok=t=>!t.done&&!t.someday&&t.kind!=="idea"&&!depBlocked(t)&&!scheduled.has(t.id)&&(!t.date||t.date<=date);
   let tasks;
   if(preset==="mixed"||preset==="catchup"||!folderId){
     tasks=S.tasks.items.filter(t=>ok(t)&&modeOf(taskLane(t),date)!=="pause");

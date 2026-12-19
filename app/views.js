@@ -88,7 +88,7 @@ KEY["sub-add"]=el=>{const v=el.value.trim();if(!v)return;updTask(el.dataset.id,t
 ACT["task-today"]=el=>{const t=tById(el.dataset.id);if(!t)return;const on=t.pin===today();
   if(!on&&S.tasks.items.filter(x=>x.pin===today()&&!x.done).length>=3){toast("Three is the limit. Finish or remove one first.");return;}
   updTask(t.id,x=>x.pin=on?null:today());};
-ACT["task-someday"]=el=>updTask(el.dataset.id,t=>{t.someday=!t.someday;if(t.someday){t.date=null;t.pin=null;}});
+ACT["task-someday"]=el=>updTask(el.dataset.id,t=>{t.someday=!t.someday;t.inbox=false;if(t.someday){t.date=null;t.pin=null;}});
 ACT["task-del"]=el=>{update("tasks",s=>{s.items=s.items.filter(x=>x.id!==el.dataset.id);},{label:"delete task"});ui.openTask=null;toastUndo("Task deleted.");};
 
 /* ---------- sidebar ---------- */
@@ -100,6 +100,7 @@ function treeRow(f,depth){
     ${ch.length?`<button class="tw" data-act="tree-toggle" data-id="${f.id}" aria-label="${exp?"Collapse":"Expand"}" aria-expanded="${exp}">${exp?"▾":"▸"}</button>`:`<span class="tw"></span>`}
     ${renaming?`<input class="ren" value="${esc(f.name)}" data-enter="rename-save" data-ch="rename-save" data-id="${f.id}" data-fk="ren-${f.id}">`
       :`<button class="tl" data-act="go-folder" data-id="${f.id}"><span class="fi" style="color:${fColor(f)}">${esc(f.icon||(f.parent?"●":"◆"))}</span><span class="fn">${esc(f.name)}</span>${n?`<span class="cnt">${n}</span>`:""}</button>`}
+    ${f.kind==="course"&&!renaming?platformsFor(f.id).slice(0,1).map(p=>`<a class="ib plat-ib" href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener" data-act="mat-open" data-id="${p.id}" title="Open ${esc(p.title)}" aria-label="Open ${esc(p.title)}">◎</a>`).join(""):""}
     <button class="ib more" data-act="menu" data-id="${f.id}" aria-label="Folder options">⋯</button>
   </div>`;
   if(ui.menu===f.id)html+=folderMenu(f);
@@ -120,7 +121,7 @@ function folderMenu(f){
   </div>`;
 }
 function renderSide(){
-  const inboxN=S.tasks.items.filter(isInbox).length+Object.values(N).filter(n=>!n.folder&&!n.archived).length;
+  const inboxN=S.tasks.items.filter(t=>(isInbox(t)||(t.inbox&&!t.done&&!t.someday))&&t.kind!=="idea").length+Object.values(N).filter(n=>!n.folder&&!n.archived).length;
   const nav=(v,label,icon,extra)=>`<button class="nv ${ui.route.view===v?"act":""}" data-act="go" data-v="${v}"><span class="ni">${icon}</span>${label}${extra||""}</button>`;
   const pins=FOLD().filter(f=>f.pinned&&!f.archived), pinNotes=Object.values(N).filter(n=>n.pinned&&!n.archived);
   const rec=(S.prefs.recent||[]).filter(r=>r.type==="folder"?fById(r.id)&&!fById(r.id).archived:r.type==="note"?N[r.id]&&!N[r.id].archived:false).slice(0,4);
@@ -261,8 +262,10 @@ function widgetSemester(f){
   const courses=kids(f.id).filter(c=>c.kind==="course");
   const exams=allDeadlines().filter(d=>d.folder&&subtree(f.id).includes(d.folder)&&d.official&&/exam|test|spa|present/i.test(d.type+" "+d.title)&&d.date>=today());
   const cur=semWeekNow();
-  const grid=courses.length&&inSem?`<div class="hwgrid">${courses.map(c=>{const co=courseById(c.ref);if(!co)return "";const d=((S.school.weeks["S"+cur]||{})[co.id])||{};
-    return `<div class="hwc"><button class="lnk b" data-act="go-folder" data-id="${c.id}">${esc(co.name)}</button><div class="checks">${[["c","Class"],["r","Review"],["h","Homework"]].map(([k,l])=>`<button data-act="school-check" data-c="${co.id}" data-f="${k}" aria-pressed="${!!d[k]}"><span class="ck sm ${d[k]?"on":""}"></span>${l}</button>`).join("")}</div></div>`;}).join("")}</div>`:"";
+  const grid=courses.length?`<div class="hwgrid">${courses.map(c=>{const co=courseById(c.ref);if(!co)return "";const d=((S.school.weeks["S"+cur]||{})[co.id])||{};const pl=platformsFor(c.id);const nHw=openHomework(co.id).length;
+    return `<div class="hwc"><div class="hwc-h"><button class="lnk b" data-act="go-folder" data-id="${c.id}">${esc(co.name)}</button>${nHw?`<span class="m">${nHw} hw</span>`:""}</div>
+      ${pl.length?`<div class="row-btns tight">${pl.map(p=>`<a class="btn xs plat" href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener" data-act="mat-open" data-id="${p.id}">◎ ${esc(p.title)} ↗</a>`).join("")}</div>`:`<button class="lnk small" data-act="go-folder" data-id="${c.id}" data-tab="materials">+ Add study platform</button>`}
+      ${inSem?`<div class="checks">${[["c","Class"],["r","Review"],["h","Homework"]].map(([k,l])=>`<button data-act="school-check" data-c="${co.id}" data-f="${k}" aria-pressed="${!!d[k]}"><span class="ck sm ${d[k]?"on":""}"></span>${l}</button>`).join("")}</div>`:""}</div>`;}).join("")}</div>`:"";
   return `<section class="sec"><div class="sec-h"><h3>${inSem?`Week ${n} of ${si.weeks}`:n<1?`Starts ${fmt(si.start)||"—"}`:"Lecture weeks are over"}</h3><span class="muted">${si.examStart?`Exams ${fmt(si.examStart)} – ${fmt(si.examEnd)}`:""}</span></div>
     ${grid}
     ${exams.length?`<h4>Exam prep</h4>${exams.map(d=>dlRow(d,{risk:true})).join("")}`:""}
@@ -521,21 +524,22 @@ ACT["mat-archive"]=el=>{update("materials",s=>{const m=s.items.find(x=>x.id===el
 
 /* ---------- inbox ---------- */
 function viewInbox(){
-  const items=S.tasks.items.filter(t=>isInbox(t)&&t.kind!=="idea");
+  const items=S.tasks.items.filter(t=>(isInbox(t)||(t.inbox&&!t.done&&!t.someday))&&t.kind!=="idea");
   const ideas=S.tasks.items.filter(t=>t.kind==="idea"&&!t.done);
   const some=S.tasks.items.filter(t=>t.someday&&!t.done&&t.kind!=="idea");
   const notes=Object.values(N).filter(n=>!n.folder&&!n.archived).sort((a,b)=>b.updated-a.updated);
   const cur=ui.noteId&&N[ui.noteId]&&!N[ui.noteId].folder&&!N[ui.noteId].archived?N[ui.noteId]:null;
   const fileSel=(kind,id)=>`<select class="sm" data-ch="${kind}" data-id="${id}" aria-label="File into folder"><option value="">File into…</option>${folderOptions(null)}</select>`;
   return `<div class="page"><h1>Inbox</h1><p class="lede">Everything captured without a clear home. File it, schedule it, park it in Someday, or delete it. Nothing here counts as overdue.</p>
-    ${sec("Unsorted",items.map(t=>`<div class="inbox-row">${taskRow(t,{folder:false})}<div class="ir-acts">${fileSel("inbox-file",t.id)}<button class="btn sm" data-act="task-someday" data-id="${t.id}">Someday</button></div></div>`).join(""),{always:true,empty:"Inbox zero. Capture anything with ⌘/Ctrl+Enter."})}
+    ${sec("Unsorted",items.map(t=>`<div class="inbox-row">${taskRow(t,{folder:false})}<div class="ir-acts">${taskFolder(t)?`<button class="btn sm" data-act="inbox-keep" data-id="${t.id}" title="Keep it in ${esc(fLabel(taskFolder(t)))} and clear it from the Inbox">✓ Sorted</button>`:""}${fileSel("inbox-file",t.id)}<button class="btn sm" data-act="task-someday" data-id="${t.id}">Someday</button></div></div>`).join(""),{always:true,empty:"Inbox zero. Capture anything with ⌘/Ctrl+Enter."})}
     ${notes.length?sec("Loose notes",notes.map(n=>`<div class="inbox-row"><button class="li" data-act="open-note" data-id="${n.id}"><span>${esc(n.title||"Untitled")}</span><small>${relTime(n.updated)}</small></button>${fileSel("note-move",n.id)}</div>`).join("")):""}
     ${cur?`<section class="sec neditor solo">${noteEditor(cur)}</section>`:""}
     ${sec("Ideas",ideas.map(ideaRow).join(""),{right:`<span class="muted small">Ideas don't become obligations until you say so.</span>`})}
     ${some.length?`<details class="sec"><summary><h3>Someday <small>${some.length}</small></h3></summary>${some.map(t=>taskRow(t)).join("")}</details>`:""}
   </div>`;
 }
-CH["inbox-file"]=el=>{if(!el.value)return;updTask(el.dataset.id,t=>{t.folder=el.value;t.lane=laneOf(el.value);},"file task");toastUndo("Filed in "+fLabel(el.value)+".");};
+ACT["inbox-keep"]=el=>updTask(el.dataset.id,t=>{t.inbox=false;},"sorted");
+CH["inbox-file"]=el=>{if(!el.value)return;updTask(el.dataset.id,t=>{t.folder=el.value;t.lane=laneOf(el.value);t.inbox=false;},"file task");toastUndo("Filed in "+fLabel(el.value)+".");};
 
 /* ---------- shared deadline row ---------- */
 function dlRow(d,o){

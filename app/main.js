@@ -151,7 +151,7 @@ document.addEventListener("pointermove",ev=>{
     if(!pd.moved&&Math.hypot(ev.clientX-pd.x0,ev.clientY-pd.y0)<5)return;
     if(!pd.moved){pd.moved=true;
       if(pd.mode==="move"){pd.el.classList.add("dragging");pd.el.style.pointerEvents="none";}
-      else{const g=document.createElement("div");g.className="ghost-drag";g.textContent=pd.el.querySelector("b").textContent;document.body.appendChild(g);pd.ghost=g;}}
+      else{const g=document.createElement("div");g.className="ghost-drag";g.textContent=(pd.el.querySelector("b")||pd.el).textContent;document.body.appendChild(g);pd.ghost=g;}}
     ev.preventDefault();
     if(pd.mode==="move")pd.el.style.transform=`translate(${ev.clientX-pd.x0}px,${ev.clientY-pd.y0}px)`;
     else{pd.ghost.style.left=ev.clientX+8+"px";pd.ghost.style.top=ev.clientY+8+"px";}

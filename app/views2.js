@@ -51,7 +51,9 @@ ACT["wb-spread"]=()=>{
 
 /* ---------- Today ---------- */
 function viewToday(){
-  const t=today(), dp=dayPlan(t), dt=dayType(t), cap=capacityMin(t), done=doneMin(t), planned=plannedMin(t);
+  const t=ui.dayView||today(), isT=t===today(), rel=daysBetween(today(),t);
+  const dayName=isT?"Today":rel===1?"Tomorrow":rel===-1?"Yesterday":DOW[dow(t)];
+  const dp=dayPlan(t), dt=dayType(t), cap=capacityMin(t), done=doneMin(t), planned=plannedMin(t);
   const free=calFreeMin(t), focusF=focusFolderOf(t), sug=!focusF?suggestFocus(t):null, season=SEASONS[S.prefs.season]||SEASONS.semester;
   const evs=eventsOn(t), comm=commuteIntervals(t,evs), blocks=dayBlocks(t);
   // timeline items
@@ -61,34 +63,40 @@ function viewToday(){
   comm.forEach(c=>items.push({s:c.s,html:`<div class="sch comm"><span class="st">${minTo(c.s)}–${minTo(c.e)}</span><div class="task-main"><span>Commute</span><div class="task-meta"><span class="m">estimated from your lectures${S.prefs.trainWork?" · good for flashcards or reading":""}</span></div></div></div>`}));
   blocks.forEach(b=>items.push({s:toMin(b.start),html:schedBlock(b,t)}));
   items.sort((a,b)=>(a.allDay?-1:a.s)-(b.allDay?-1:b.s));
-  const nowM=nowMin(); let nowPlaced=false; const sched=items.map(i=>{let pre="";if(!nowPlaced&&!i.allDay&&i.s>nowM){nowPlaced=true;pre=`<div class="nowline"><span>${minTo(nowM)}</span></div>`;}return pre+i.html;}).join("");
+  const nowM=isT?nowMin():9999; let nowPlaced=false; const sched=items.map(i=>{let pre="";if(!nowPlaced&&!i.allDay&&i.s>nowM){nowPlaced=true;pre=`<div class="nowline"><span>${minTo(nowM)}</span></div>`;}return pre+i.html;}).join("");
   // priorities
+  const inBlock=new Set(blocks.filter(b=>b.taskId).map(b=>b.taskId));
+  const onDay=S.tasks.items.filter(x=>!x.done&&!x.someday&&x.kind!=="idea"&&x.date===t&&!inBlock.has(x.id)&&x.pin!==t);
+  const upcoming=S.tasks.items.filter(x=>!x.done&&!x.someday&&x.kind!=="idea"&&((x.date&&x.date>t&&x.date<=addDays(t,7))||(!x.date&&x.inbox))).sort((a,b)=>(a.date||"9")<(b.date||"9")?-1:1).slice(0,10);
   const pri=S.tasks.items.filter(x=>x.pin===t&&!x.done), priDone=S.tasks.items.filter(x=>x.pin===t&&x.done);
   const cands=S.tasks.items.filter(x=>!x.done&&!x.someday&&x.kind!=="idea"&&x.pin!==t&&modeOf(taskLane(x))!=="pause").sort((a,b)=>taskRank(a)-taskRank(b)).slice(0,4);
   const hw=openHomework().slice(0,3);
   const dls=allDeadlines().filter(d=>daysBetween(t,d.date)<=14&&d.date>=addDays(t,-2)).slice(0,6);
   const tm=ui.timer;
   return `<div class="page today">
-    <header class="day-h"><div><h1>${fmtFull(t)}</h1>
-      <p class="lede">${esc(season.name)} · <select class="inline" data-ch="daytype" data-d="${t}" aria-label="Day type">${Object.entries(DAYTYPES).map(([k,l])=>`<option value="${k}" ${dt===k?"selected":""}>${l}${!(S.prefs.dayTypes||{})[t]&&dt===k?" (detected)":""}</option>`).join("")}</select> · <b>${hm(Math.max(0,cap-done))}</b> of focus left${S.calendar.lastSync?` · ${hm(free)} free in your calendar`:""}</p></div>
+    <div class="daynav"><div class="seg"><button data-act="day-nav" data-v="-1" aria-label="Previous day">‹</button><button data-act="day-nav" data-v="0" aria-pressed="${isT}">Today</button><button data-act="day-nav" data-v="1" aria-pressed="${rel===1}">Tomorrow</button><button data-act="day-nav" data-v="next" aria-label="Next day">›</button></div><input type="date" class="sm" value="${t}" data-ch="day-pick" aria-label="Plan another day"></div>
+    <header class="day-h"><div><h1>${isT?"":`<span class="muted">${dayName} · </span>`}${fmtFull(t)}</h1>
+      <p class="lede">${esc(season.name)} · <select class="inline" data-ch="daytype" data-d="${t}" aria-label="Day type">${Object.entries(DAYTYPES).map(([k,l])=>`<option value="${k}" ${dt===k?"selected":""}>${l}${!(S.prefs.dayTypes||{})[t]&&dt===k?" (detected)":""}</option>`).join("")}</select> · <b>${hm(Math.max(0,cap-done))}</b> of focus ${isT?"left":"available"}${S.calendar.lastSync?` · ${hm(free)} free in your calendar`:""}</p></div>
       <div class="cal-box">${calStatus()}${refreshBtn()}</div></header>
-    ${welcomePanel()}${syncReportPanel()}
-    ${tm?`<section class="timer"><span class="pulse"></span><div class="task-main"><b>${esc(tm.label)}</b><span class="muted" id="timer-el">${timerText()}</span></div><button class="btn sm primary" data-act="timer-stop">Stop and log</button><button class="ib" data-act="timer-cancel" aria-label="Discard timer">×</button></section>`:""}
+    ${isT?welcomePanel()+syncReportPanel():""}
+    ${tm&&isT?`<section class="timer"><span class="pulse"></span><div class="task-main"><b>${esc(tm.label)}</b><span class="muted" id="timer-el">${timerText()}</span></div><button class="btn sm primary" data-act="timer-stop">Stop and log</button><button class="ib" data-act="timer-cancel" aria-label="Discard timer">×</button></section>`:""}
     <section class="sec focus-bar">
       <div class="fb-row"><label class="fb-l">Main focus<select data-ch="day-focus" data-d="${t}"><option value="">None yet</option>${folderOptions(focusF)}</select></label>
         <label class="fb-l">Day style<select data-ch="day-preset" data-d="${t}">${PRESETS.map(([k,l])=>`<option value="${k}" ${(dp.preset||"focus")===k?"selected":""}>${l}</option>`).join("")}</select></label>
         <label class="fb-l">Time available<select data-ch="day-cap" data-d="${t}">${[0,30,45,60,90,120,150,180,240,270,300,360].map(m=>`<option value="${m}" ${Math.abs(cap-m)<8?"selected":""}>${m?hm(m):"None"}</option>`).join("")}${![0,30,45,60,90,120,150,180,240,270,300,360].some(m=>Math.abs(cap-m)<8)?`<option selected value="${cap}">${hm(cap)}</option>`:""}</select></label>
-        <div class="fb-btns"><button class="btn primary" data-act="gen-plan" data-d="${t}">Generate plan</button><button class="btn" data-act="replan-open">Replan day</button></div></div>
-      ${sug?`<p class="sug">Suggested focus: <b>${esc(fLabel(sug.folder))}</b> <span class="muted">(${esc(sug.why)})</span> <button class="btn xs" data-act="use-sug" data-id="${sug.folder}">Use</button> ${ruleTag}</p>`:""}
-      ${ui.replanOpen?replanPanel(t):""}
+        <div class="fb-btns"><button class="btn primary" data-act="gen-plan" data-d="${t}">${isT?"Generate plan":`Plan ${dayName.toLowerCase()==="tomorrow"?"tomorrow":fmtLong(t)}`}</button>${isT?`<button class="btn" data-act="replan-open">Replan day</button>`:""}</div></div>
+      ${sug?`<p class="sug">Suggested focus: <b>${esc(fLabel(sug.folder))}</b> <span class="muted">(${esc(sug.why)})</span> <button class="btn xs" data-act="use-sug" data-id="${sug.folder}" data-d="${t}">Use</button> ${ruleTag}</p>`:""}
+      ${ui.replanOpen&&isT?replanPanel(t):""}
       ${planned>cap*1.15&&cap>0?`<p class="warn">Planned ${hm(planned)} against ${hm(cap)} of realistic focus time. Trim or replan.</p>`:""}
     </section>
     <div class="cols">
       <div class="col-main">${sec("Schedule",sched,{always:true,empty:S.calendar.lastSync?"Nothing scheduled. Pick a focus and press Generate plan.":"Nothing scheduled. Connect your calendar (top right) so plans fit around lectures.",right:`<button class="lnk" data-act="go" data-v="planner">Open planner</button>`})}</div>
       <div class="col-side">
-        ${sec("Three priorities",`${pri.map(x=>taskRow(x)).join("")}${priDone.map(x=>taskRow(x)).join("")}
+        ${isT?"":sec(`On ${dayName==="Tomorrow"?"tomorrow":fmtLong(t)}`,`${onDay.map(x=>taskRow(x)).join("")}<input class="ghost add" placeholder="+ Task for ${esc(dayName==="Tomorrow"?"tomorrow":fmtLong(t))}" data-enter="day-add" data-d="${t}" data-fk="day-add-${t}">`,{always:true})}
+        ${isT?sec("Three priorities",`${pri.map(x=>taskRow(x)).join("")}${priDone.map(x=>taskRow(x)).join("")}
           ${pri.length<3?`<input class="ghost add" placeholder="+ Add a priority for today" data-enter="pri-add" data-fk="pri-add">`:""}
-          ${pri.length<3&&cands.length?`<div class="cands"><span class="muted small">Pick from:</span>${cands.map(c=>`<button class="cand" data-act="task-today" data-id="${c.id}">${esc(c.text)}</button>`).join("")}${hw.map(x=>`<button class="cand" data-act="hw-pri" data-k="${x.key}" data-c="${x.c.id}" data-id="${x.i.id}">${esc(x.c.name.split(" ")[0])}: ${esc(x.i.text)}</button>`).join("")}</div>`:""}`,{always:true})}
+          ${pri.length<3&&cands.length?`<div class="cands"><span class="muted small">Pick from:</span>${cands.map(c=>`<button class="cand" data-act="task-today" data-id="${c.id}">${esc(c.text)}</button>`).join("")}${hw.map(x=>`<button class="cand" data-act="hw-pri" data-k="${x.key}" data-c="${x.c.id}" data-id="${x.i.id}">${esc(x.c.name.split(" ")[0])}: ${esc(x.i.text)}</button>`).join("")}</div>`:""}`,{always:true})+(onDay.length?sec("Also on today",onDay.map(x=>taskRow(x)).join("")):""):""}
+        ${sec("Upcoming",upcoming.map(x=>taskRow(x)).join(""),{right:`<span class="muted small">next 7 days + just captured</span>`})}
         ${sec("Deadlines",dls.map(d=>dlRow(d)).join(""),{right:`<button class="lnk" data-act="go" data-v="goals">All</button>`})}
         ${continueList()}
       </div>
@@ -188,7 +196,10 @@ CH["day-preset"]=el=>editDay(el.dataset.d,d=>d.preset=el.value,{label:"day style
 CH["day-cap"]=el=>{const v=Number(el.value), d=el.dataset.d; // pick the day type whose template matches, else store an override template
   const tp=templates(); const k=Object.keys(tp).find(x=>tp[x]===v);
   update("prefs",p=>{p.dayTypes=p.dayTypes||{};p.dayTypes[d]=k||"custom";if(!k){p.templates=p.templates||{};p.customCap=p.customCap||{};p.customCap[d]=v;}},{label:"time available"});};
-ACT["use-sug"]=el=>setFocus(today(),el.dataset.id);
+ACT["use-sug"]=el=>setFocus(el.dataset.d||today(),el.dataset.id);
+ACT["day-nav"]=el=>{const v=el.dataset.v,cur=ui.dayView||today();ui.dayView=v==="0"?null:v==="1"?addDays(today(),1):v==="next"?addDays(cur,1):addDays(cur,-1);if(ui.dayView===today())ui.dayView=null;ui.replanOpen=false;render();};
+CH["day-pick"]=el=>{if(!el.value)return;ui.dayView=el.value===today()?null:el.value;render();};
+KEY["day-add"]=el=>{const v=el.value.trim();if(!v)return;const p=parseCapture(v);addTask({text:p.text,folder:p.folder,date:el.dataset.d,dur:p.dur,due:p.due,rec:p.rec});};
 ACT["gen-plan"]=el=>{const d=el.dataset.d||today();const r=generateDayPlan(d,{preset:dayPlan(d).preset||"focus"});toast(r.msg,r.count?{act:"undo",label:"Undo"}:null);};
 
 /* ---------- replan ---------- */
@@ -251,7 +262,7 @@ function plannerGrid(days){
   const hours=[];for(let i=sh;i<=eh;i++)hours.push(`<div class="hr" style="top:${(i-sh)*HOUR_PX}px">${pad(i)}:00</div>`);
   const cols=days.map(d=>{
     const evs=eventsOn(d), cap=capacityMin(d), pl=plannedMin(d), dt=dayType(d), ff=focusFolderOf(d);
-    const top=[...dls.filter(x=>x.date===d).map(x=>`<div class="ad ${x.official?"dl":"soft"}" title="${esc(x.title)}">${x.official?"⚑ ":"◇ "}${esc(x.title)}</div>`),...evs.filter(e=>e.allDay).map(e=>`<div class="ad ev">${esc(evTitle(e))}</div>`)].join("");
+    const top=[...dls.filter(x=>x.date===d).map(x=>`<div class="ad ${x.official?"dl":"soft"}" title="${esc(x.title)}">${x.official?"⚑ ":"◇ "}${esc(x.title)}</div>`),...evs.filter(e=>e.allDay).map(e=>`<div class="ad ev">${esc(evTitle(e))}</div>`),...S.tasks.items.filter(x=>!x.done&&!x.someday&&x.date===d&&!dayBlocks(d).some(b=>b.taskId===x.id)).map(x=>`<div class="ad tk titem" data-drag-task="${x.id}" title="${esc(x.text)} · drag into the day to give it a time">☐ ${esc(x.text)}</div>`)].join("");
     const blocks=dayBlocks(d); const busy=busyIntervals(d,{blocks:false});
     const items=[];
     evs.filter(e=>!e.allDay).forEach(e=>items.push(`<div class="g ev ${e.blocking?"":"info"}" style="top:${y(e.s)}px;height:${Math.max(14,y(e.e)-y(e.s))}px" title="${esc((evTitle(e))+" · "+minTo(e.s)+"–"+minTo(e.e)+" · "+e.calName)}"><b>${esc(evTitle(e))}</b><span>${minTo(e.s)}–${minTo(e.e)}</span></div>`));

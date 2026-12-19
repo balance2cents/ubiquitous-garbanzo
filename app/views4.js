@@ -1,0 +1,265 @@
+"use strict";
+/* Four Lanes — views part 4: editorial shell (icons, banner art), Today, Planner with week list + swap */
+
+/* ---------- icons ---------- */
+const ICON={
+  cal:'<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  target:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>',
+  inbox:'<path d="M3.5 13.5 6 5.5h12l2.5 8v5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M3.5 13.5h5l1 2h5l1-2h5"/>',
+  folder:'<path d="M3.5 7a1.5 1.5 0 0 1 1.5-1.5h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/>',
+  refresh:'<path d="M19.5 10.5A7.5 7.5 0 0 0 6 6.3L4.5 8M4.5 4v4h4M4.5 13.5A7.5 7.5 0 0 0 18 17.7l1.5-1.7M19.5 20v-4h-4"/>',
+  check:'<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+  lock:'<rect x="5.5" y="10.5" width="13" height="9.5" rx="1.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M2.8 12h2.4M18.8 12h2.4M4.9 19.1l1.7-1.7M17.4 6.6l1.7-1.7"/>',
+  spark:'<path d="M12 3.5 13.8 10 20.5 12l-6.7 2-1.8 6.5-1.8-6.5L3.5 12l6.7-2z"/>',
+  play:'<path d="M8 5.5v13l10-6.5z" fill="currentColor" stroke="none"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  swap:'<path d="M5 8.5h13.5l-3.5-3.5M19 15.5H5.5L9 19"/>',
+  review:'<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9M4.5 4.5V9H9"/>',
+  chart:'<path d="M4 20V4M4 20h16M8.5 16v-4M12.5 16V8M16.5 16v-6"/>',
+  archive:'<rect x="3.5" y="4.5" width="17" height="4" rx="1"/><path d="M5 8.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8.5M10 12h4"/>',
+  doc:'<path d="M6 3.5h8l4 4V20a.5.5 0 0 1-.5.5h-11A.5.5 0 0 1 6 20z"/><path d="M14 3.5V8h4"/>',
+  ret:'<path d="M19 6v5a2 2 0 0 1-2 2H6M9 9l-3.5 4L9 17"/>',
+  chev:'<path d="m7 10 5 5 5-5"/>',
+  search:'<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
+  list:'<path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/>',
+  grid:'<rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M3.5 9.5h17M9.2 9.5v10M14.8 9.5v10"/>'};
+const ic=(n,cls)=>`<svg class="ic ${cls||""}" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]||""}</svg>`;
+
+/* ---------- banner art: Alpine line drawing with a red train on a viaduct ---------- */
+function alpsArt(){
+  const pine=(x,y,s)=>`<path d="M${x} ${y-34*s}L${x+7*s} ${y-22*s}H${x+4*s}L${x+10*s} ${y-11*s}H${x+6*s}L${x+13*s} ${y}H${x-13*s}L${x-6*s} ${y-11*s}H${x-10*s}L${x-4*s} ${y-22*s}H${x-7*s}Z"/>`;
+  let arches="";for(let x=596;x<900;x+=38)arches+=`<path d="M${x} 160V134a15 15 0 0 1 30 0V160"/>`;
+  let cars="";for(let i=0;i<5;i++){const x=632+i*37;cars+=`<rect x="${x}" y="105" width="34" height="12" rx="${i===0?5:2}"/>`;}
+  let wins="";for(let i=0;i<5;i++)for(let j=0;j<4;j++)wins+=`<rect x="${636+i*37+j*7.5}" y="108" width="4.5" height="3.5"/>`;
+  const pines=[[838,160,1.5],[866,160,1.9],[892,160,1.6],[812,160,1.1],[880,128,1.1],[852,132,.9],[566,152,.8],[584,156,1],[548,158,.7]].map(p=>pine(...p)).join("");
+  return `<svg class="art" viewBox="0 0 900 160" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+    <defs><pattern id="fl-hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><path d="M0 0v4" stroke="var(--art2)" stroke-width=".7"/></pattern>
+      <linearGradient id="fl-fade" x1="0" x2="1"><stop offset="0" stop-color="var(--banner)"/><stop offset=".32" stop-color="var(--banner)" stop-opacity=".92"/><stop offset=".55" stop-color="var(--banner)" stop-opacity="0"/></linearGradient></defs>
+    <path d="M0 122L70 98L120 108L180 72L222 88L268 55L306 74L346 62L392 28L436 60L474 46L522 72L566 40L612 20L654 52L702 36L758 64L818 44L900 66V160H0Z" fill="var(--art3)" stroke="var(--art2)" stroke-width=".9"/>
+    <path d="M392 28L436 60L420 78L400 58ZM612 20L654 52L636 72L618 46ZM268 55L306 74L292 88L274 70ZM702 36L758 64L738 80L712 56Z" fill="url(#fl-hatch)"/>
+    <path d="M380 40L392 28L404 41L397 39L391 46L386 40ZM600 32L612 20L625 31L617 30L611 37ZM690 45L702 36L713 46L706 45L700 50ZM258 63L268 55L278 64L271 63Z" fill="var(--snow)" stroke="var(--art2)" stroke-width=".6"/>
+    <path d="M0 142L84 118L156 130L236 100L304 122L376 98L452 120L522 94L602 114L682 96L762 118L900 102V160H0Z" fill="var(--art4)" stroke="var(--art2)" stroke-width=".9"/>
+    <path d="M236 100L304 122L290 134L250 116ZM522 94L602 114L584 130L540 110ZM376 98L452 120L436 132L392 114Z" fill="url(#fl-hatch)" opacity=".8"/>
+    <rect x="588" y="117" width="312" height="5" fill="var(--art1)"/>
+    <g fill="none" stroke="var(--art1)" stroke-width="2.2">${arches}</g>
+    <g fill="var(--train)">${cars}</g><g fill="var(--banner)" opacity=".85">${wins}</g>
+    <g fill="var(--art1)">${pines}</g>
+    <rect width="900" height="160" fill="url(#fl-fade)"/>
+  </svg>`;
+}
+
+/* ---------- sidebar ---------- */
+function renderSide(){
+  const inboxN=S.tasks.items.filter(t=>(isInbox(t)||(t.inbox&&!t.done&&!t.someday))&&t.kind!=="idea").length+Object.values(N).filter(n=>!n.folder&&!n.archived).length;
+  const nav=(v,label,icon,extra)=>`<button class="nv ${ui.route.view===v?"act":""}" data-act="go" data-v="${v}">${ic(icon,"ni")}<span>${label}</span>${extra||""}</button>`;
+  const pins=FOLD().filter(f=>f.pinned&&!f.archived), pinNotes=Object.values(N).filter(n=>n.pinned&&!n.archived);
+  const rec=(S.prefs.recent||[]).filter(r=>r.type==="folder"?fById(r.id)&&!fById(r.id).archived:r.type==="note"?N[r.id]&&!N[r.id].archived:false).slice(0,3);
+  return `<div class="side-in">
+    <div class="brand"><span class="logo"><i class="slashes">////</i> Four Lanes</span><button class="ib only-m" data-act="side-close" aria-label="Close menu">×</button></div>
+    <button class="search-btn" data-act="pal-open">${ic("search")}<span>Search…</span><kbd>⌘ K</kbd></button>
+    <nav class="nav">${nav("today","Today","cal")}${nav("planner","Planner","cal")}${nav("goals","Goals & deadlines","target")}${nav("inbox","Inbox","inbox",inboxN?`<span class="cnt">${inboxN}</span>`:"")}</nav>
+    ${pins.length||pinNotes.length?`<div class="sh">Pinned</div><div class="mini">${pins.map(f=>`<button class="nv sm ${ui.route.id===f.id?"act":""}" data-act="go-folder" data-id="${f.id}"><span class="pdot" style="background:${fColor(f)}"></span><span>${esc(f.name)}</span></button>`).join("")}${pinNotes.map(n=>`<button class="nv sm" data-act="open-note" data-id="${n.id}">${ic("doc","ni sm")}<span>${esc(n.title||"Untitled")}</span></button>`).join("")}</div>`:""}
+    ${rec.length?`<div class="sh">Continue</div><div class="mini">${rec.map(r=>r.type==="folder"?`<button class="nv sm" data-act="go-folder" data-id="${r.id}">${ic("review","ni sm")}<span>${esc(fLabel(r.id))}</span></button>`:`<button class="nv sm" data-act="open-note" data-id="${r.id}">${ic("doc","ni sm")}<span>${esc(N[r.id].title||"Untitled note")}</span></button>`).join("")}</div>`:""}
+    <div class="sh">My spaces <button class="ib" data-act="f-new" data-id="" aria-label="New space" title="New space">+</button></div>
+    <div class="tree" data-drop-root="1">${kids(null).map(f=>treeRow(f,0)).join("")}</div>
+    <div class="sh">More</div>
+    <nav class="nav sec2">${nav("review","Weekly review","review")}${nav("analytics","Analytics","chart")}${nav("archive","Archive","archive")}</nav>
+    <div class="side-foot"><button class="nv ${ui.route.view==="settings"?"act":""}" data-act="go" data-v="settings">${ic("gear","ni")}<span>Settings</span></button></div>
+  </div>`;
+}
+
+/* ---------- shared header ---------- */
+function syncCorner(){
+  const c=S.calendar, err=c.lastError&&(!c.lastSync||c.lastError.at>c.lastSync);
+  const st=calState.busy?`<span class="cs">${ic("refresh","spin")} Syncing…</span>`:c.lastSync&&!err?`<span class="cs ok" title="Last synced ${relTime(c.lastSync)}">${ic("check")} Google Calendar synced <small>${relTime(c.lastSync)}</small></span>`:err?`<span class="cs err" title="${esc(calState.msg||"")}">Sync failed · ${c.lastSync?"showing "+relTime(c.lastSync):"not connected"}</span>`:`<span class="cs">Calendar not connected</span>`;
+  return `<div class="corner"><button class="lnk-btn" data-act="cal-refresh" ${calState.busy?"disabled":""}>${ic("refresh")} ${c.lastSync?"Refresh sync":"Connect Google Calendar"}</button>${st}</div>`;
+}
+const fmtUS=d=>parseD(d).toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"});
+function holidayOn(d){return eventsOn(d).find(e=>e.allDay&&/holiday|feiertag|christmas|weihnacht|neujahr|new year/i.test(e.calName+" "+e.title));}
+
+/* ---------- Today ---------- */
+function viewToday(){
+  const t=ui.dayView||today(), isT=t===today(), rel=daysBetween(today(),t);
+  const dayName=isT?"Today":rel===1?"Tomorrow":rel===-1?"Yesterday":DOW[dow(t)];
+  const dp=dayPlan(t), dt=dayType(t), cap=capacityMin(t), planned=plannedMin(t)+doneMin(t);
+  const focusF=focusFolderOf(t), sug=!focusF?suggestFocus(t):null;
+  const evs=eventsOn(t), comm=commuteIntervals(t,evs), blocks=dayBlocks(t);
+  const nowM=isT?nowMin():-1, nextB=isT?blocks.find(b=>!b.done&&toMin(b.end)>nowM):blocks.find(b=>!b.done);
+  const rows=[];
+  evs.filter(e=>e.allDay).forEach(e=>rows.push({s:-1,html:`<div class="srow ev"><span class="stime">All day</span><span class="sic">${ic("lock")}</span><div class="sbody"><b>${esc(evTitle(e))}</b><small>${esc(e.calName)}</small></div></div>`}));
+  evs.filter(e=>!e.allDay).forEach(e=>rows.push({s:e.s,html:`<div class="srow ev ${e.blocking?"":"info"}"><span class="stime">${minTo(e.s)}</span><span class="sic" title="From Google Calendar. Never changed by Four Lanes.">${ic("lock")}</span><div class="sbody"><b>${esc(evTitle(e))}</b><small>${minTo(e.s)}–${minTo(e.e)} · ${esc(e.calName)}${e.blocking?"":" · info only"}</small></div></div>`}));
+  comm.forEach(c=>rows.push({s:c.s,html:`<div class="srow comm"><span class="stime">${minTo(c.s)}</span><span class="sic"></span><div class="sbody"><b>Commute</b><small>${hm(c.e-c.s)}${S.prefs.trainWork?" · flashcards or reading":""}</small></div></div>`}));
+  blocks.forEach(b=>rows.push({s:toMin(b.start),html:schedBlock(b,t,nextB&&nextB.id===b.id)}));
+  rows.sort((a,b)=>a.s-b.s);
+  let nowDone=!isT; const sched=rows.map(r=>{let pre="";if(!nowDone&&r.s>nowM){nowDone=true;pre=`<div class="nowline"><span>${minTo(nowM)}</span></div>`;}return pre+r.html;}).join("");
+  const nDone=blocks.filter(b=>b.done).length;
+  const inBlock=new Set(blocks.filter(b=>b.taskId).map(b=>b.taskId));
+  const onDay=S.tasks.items.filter(x=>!x.done&&!x.someday&&x.kind!=="idea"&&x.date===t&&!inBlock.has(x.id)&&x.pin!==t);
+  const upcoming=S.tasks.items.filter(x=>!x.done&&!x.someday&&x.kind!=="idea"&&((x.date&&x.date>t&&x.date<=addDays(t,7))||(!x.date&&x.inbox))).sort((a,b)=>(a.date||"9")<(b.date||"9")?-1:1).slice(0,8);
+  const pri=S.tasks.items.filter(x=>x.pin===t&&!x.done), priDone=S.tasks.items.filter(x=>x.pin===t&&x.done);
+  const cands=S.tasks.items.filter(x=>!x.done&&!x.someday&&x.kind!=="idea"&&x.pin!==t&&modeOf(taskLane(x))!=="pause").sort((a,b)=>taskRank(a)-taskRank(b)).slice(0,4);
+  const dls=allDeadlines().filter(d=>d.date>=addDays(t,-2)&&daysBetween(t,d.date)<=45).slice(0,6);
+  const tm=ui.timer;
+  const caps=[0,30,45,60,90,120,150,180,240,270,300,360];
+  return `<div class="page today">
+    <header class="hero"><div><h1 class="big">${dayName}</h1><p class="sub">${fmtUS(t)}</p>
+        <div class="daynav"><button class="ib" data-act="day-nav" data-v="-1" aria-label="Previous day">‹</button><button class="dn ${isT?"on":""}" data-act="day-nav" data-v="0">Today</button><button class="dn ${rel===1?"on":""}" data-act="day-nav" data-v="1">Tomorrow</button><button class="ib" data-act="day-nav" data-v="next" aria-label="Next day">›</button><input type="date" class="sm" value="${t}" data-ch="day-pick" aria-label="Pick a day to plan"></div></div>
+      <div class="hero-r">${syncCorner()}${isT?`<button class="btn" data-act="replan-open">Replan day</button>`:""}</div></header>
+    ${isT?welcomePanel()+syncReportPanel():""}
+    ${tm&&isT?`<section class="timer"><span class="pulse"></span><div class="task-main"><b>${esc(tm.label)}</b><span class="muted" id="timer-el">${timerText()}</span></div><button class="btn sm primary" data-act="timer-stop">Stop and log</button><button class="ib" data-act="timer-cancel" aria-label="Discard timer">×</button></section>`:""}
+    <section class="banner">${alpsArt()}<div class="banner-in">
+      <span class="eyebrow">Day focus</span>
+      <label class="focus-big"><select data-ch="day-focus" data-d="${t}" aria-label="Day focus"><option value="">Choose a focus</option>${folderOptionsGrouped(focusF)}</select>${ic("chev")}</label>
+      <span class="bsub">${hm(planned)} planned · ${hm(cap)} available · <select class="inline" data-ch="daytype" data-d="${t}" aria-label="Day type">${Object.entries(DAYTYPES).map(([k,l])=>`<option value="${k}" ${dt===k?"selected":""}>${l}${!(S.prefs.dayTypes||{})[t]&&dt===k?" (detected)":""}</option>`).join("")}</select></span>
+    </div></section>
+    <div class="ctl-row">
+      <label>Style<select class="sm" data-ch="day-preset" data-d="${t}">${PRESETS.map(([k,l])=>`<option value="${k}" ${(dp.preset||"focus")===k?"selected":""}>${l}</option>`).join("")}</select></label>
+      <label>Time<select class="sm" data-ch="day-cap" data-d="${t}">${caps.map(m=>`<option value="${m}" ${Math.abs(cap-m)<8?"selected":""}>${m?hm(m):"None"}</option>`).join("")}${!caps.some(m=>Math.abs(cap-m)<8)?`<option selected value="${cap}">${hm(cap)}</option>`:""}</select></label>
+      <button class="btn sm primary" data-act="gen-plan" data-d="${t}">${isT?"Generate plan":rel===1?"Plan tomorrow":"Plan "+fmtLong(t)}</button>
+      ${sug?`<span class="sug">Suggested: <b>${esc(fLabel(sug.folder))}</b> <span class="muted">· ${esc(sug.why)}</span> <button class="btn xs" data-act="use-sug" data-id="${sug.folder}" data-d="${t}">Use</button></span>`:""}
+    </div>
+    ${ui.replanOpen&&isT?`<section class="sec notice">${replanPanel(t)}</section>`:""}
+    ${planned>cap*1.15&&cap>0?`<p class="warn">Planned ${hm(planned)} against ${hm(cap)} of realistic focus time. Trim or replan.</p>`:""}
+    <div class="addbar">${ic("plus")}<input placeholder="Add a task, note or idea…${isT?"":" (goes on "+esc(rel===1?"tomorrow":fmtLong(t))+")"}" data-enter="day-cap-add" data-d="${t}" data-fk="day-cap-add">${ic("ret","muted")}</div>
+    <div class="cols">
+      <div class="col-main">
+        <div class="h2row"><h2>Your schedule</h2><span class="muted">${blocks.length?`${nDone} of ${blocks.length}`:""}</span></div>
+        <div class="sched">${sched||`<p class="empty">${focusF?"Nothing scheduled yet. Press "+(isT?"Generate plan":"Plan")+" to fill the day.":"Pick a day focus above, then generate a plan."}</p>`}</div>
+        ${ui.addSess===t?`<div class="inline-form addsess"><input type="time" id="as-t" value="${(()=>{const s=findSlot(t,60);return s?minTo(s.s):"09:00";})()}"><input id="as-x" placeholder="What? e.g. Journal entries 60m" data-enter="as-save" data-d="${t}" data-fk="as-x"><button class="btn sm primary" data-act="as-save" data-d="${t}">Add</button><button class="btn sm" data-act="as-cancel">Cancel</button></div>`
+          :`<button class="add-sess" data-act="as-open" data-d="${t}">${ic("plus")} Add session</button>`}
+      </div>
+      <div class="col-side">
+        <div class="h2row"><h2>Coming up</h2><button class="lnk" data-act="go" data-v="goals">All</button></div>
+        <div class="coming">${dls.map(d=>`<div class="cu ${d.done?"done":""}"><span class="cu-d">${parseD(d.date).toLocaleDateString("en-US",{month:"short",day:"numeric"})}</span><span class="cu-t">${esc(d.official&&d.folder?fLabel(d.folder):d.title)}${d.official&&d.folder?`<small>${esc(d.title)}</small>`:""}</span>${(()=>{const r=d.official&&!d.done?deadlineRisk(d):null;return r&&r.level!=="ok"?`<span class="risk r-${r.level}" title="${esc(r.text)}">${{risk:"At risk",tight:"Tight",noplan:"No prep",late:"Passed"}[r.level]}</span>`:"";})()}</div>`).join("")||`<p class="empty sm">Nothing due in the next weeks.</p>`}</div>
+        ${isT?`<div class="h2row sm"><h3>Three priorities</h3></div>${pri.map(x=>taskRow(x)).join("")}${priDone.map(x=>taskRow(x)).join("")}
+          ${pri.length<3?`<input class="ghost add" placeholder="+ Add a priority" data-enter="pri-add" data-fk="pri-add">`:""}
+          ${pri.length<3&&cands.length?`<div class="cands">${cands.map(c=>`<button class="cand" data-act="task-today" data-id="${c.id}">${esc(c.text)}</button>`).join("")}</div>`:""}`:""}
+        ${onDay.length?`<div class="h2row sm"><h3>${isT?"Also today":"On "+(rel===1?"tomorrow":fmtLong(t))}</h3></div>${onDay.map(x=>taskRow(x)).join("")}`:""}
+        ${upcoming.length?`<div class="h2row sm"><h3>Upcoming tasks</h3></div>${upcoming.map(x=>taskRow(x)).join("")}`:""}
+        ${pickUp()}
+      </div>
+    </div>
+  </div>`;
+}
+function pickUp(){
+  const r=(S.prefs.recent||[]).filter(x=>(x.type==="folder"&&fById(x.id)&&!fById(x.id).archived)||(x.type==="note"&&N[x.id]&&!N[x.id].archived)||(x.type==="material"&&S.materials.items.find(m=>m.id===x.id))).slice(0,4);
+  if(!r.length)return "";
+  return `<div class="h2row sm"><h3>Pick up where you left off</h3></div><div class="pick">${r.map(x=>{
+    if(x.type==="folder")return `<button class="pk-i" data-act="go-folder" data-id="${x.id}">${ic("folder")}<span>${esc(fLabel(x.id))}</span></button>`;
+    if(x.type==="note")return `<button class="pk-i" data-act="open-note" data-id="${x.id}">${ic("doc")}<span>${esc(N[x.id].title||"Untitled note")}</span></button>`;
+    const m=S.materials.items.find(y=>y.id===x.id);return `<a class="pk-i" href="${esc(safeUrl(m.url))}" target="_blank" rel="noopener" data-act="mat-open" data-id="${m.id}">${ic("doc")}<span>${esc(m.title)} ↗</span></a>`;}).join("")}</div>`;
+}
+KEY["day-cap-add"]=el=>{const v=el.value.trim();if(!v)return;const d=el.dataset.d;
+  if(d===today())return saveCapture(v,null);
+  const p=parseCapture(v);if(p.kind==="note")return saveCapture(v,null);
+  addTask({text:p.text,folder:p.folder,date:p.date||d,due:p.due,dur:p.dur,rec:p.rec,inbox:true,kind:p.kind==="idea"?"idea":undefined});};
+ACT["as-open"]=el=>{ui.addSess=el.dataset.d;render();setTimeout(()=>{const x=document.getElementById("as-x");if(x)x.focus();},20);};
+ACT["as-cancel"]=()=>{ui.addSess=null;render();};
+function asSave(el){const d=el.dataset.d,tv=(document.getElementById("as-t")||{}).value,raw=((document.getElementById("as-x")||{}).value||"").trim();
+  if(!raw||!tv){toast("Add a time and what it's for.");return;}
+  const p=parseCapture(raw),dur=p.dur||60,s=toMin(tv),f=p.folder||focusFolderOf(d);
+  editDay(d,x=>{(x.blocks||(x.blocks=[])).push({id:"b"+uid(),lane:(f&&laneOf(f))||"other",folder:f,sub:f?courseIdForFolder(f):null,start:minTo(s),end:minTo(s+dur),label:p.text});},{label:"new session"});
+  ui.addSess=null;render();}
+KEY["as-save"]=asSave; ACT["as-save"]=asSave;
+
+function schedBlock(b,date,isNext){
+  const f=blockFolder(b), plats=f?platformsFor(f):[];
+  const past=date===today()&&toMin(b.end)<nowMin()&&!b.done, editing=ui.openTask==="b-"+b.id;
+  return `<div class="srow blk ${b.done?"done":""} ${past?"missed":""} ${isNext?"next":""}" style="--c:${f?fColor(f):`var(--${b.lane||"other"})`}">
+    <span class="stime">${b.start}</span>
+    <button class="ck ${b.done?"on":""}" data-act="${b.done?"blk-undone":"blk-done"}" data-d="${date}" data-id="${b.id}" aria-label="${b.done?"Mark not done":"Mark done"}"></button>
+    <div class="sbody"><b>${b.locked?"🔒 ":""}${esc(blockTitle(b))}</b><small>${hm(blockMin(b))}${f?` · <span class="fdot" style="background:${f?fColor(f):"var(--faint)"}"></span>${esc(fLabel(f))}`:""}${b.gen?" · auto-planned":""}${past?` · <span class="late">missed</span>`:""}${b.done&&b.actual?` · logged ${hm(b.actual)}`:""}</small></div>
+    <div class="sacts">${isNext&&!b.done&&date===today()?`<button class="btn start" data-act="blk-start" data-d="${date}" data-id="${b.id}">${ic("play")} Start</button>`:""}
+      <span class="more-acts">${plats.map(p=>`<a class="btn xs" href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener" data-act="mat-open" data-id="${p.id}">${esc(p.title)} ↗</a>`).join("")}
+      ${!b.done&&!isNext&&date===today()?`<button class="btn xs" data-act="blk-start" data-d="${date}" data-id="${b.id}">Start</button>`:""}
+      ${!b.done&&!b.locked?`<button class="btn xs" data-act="blk-postpone" data-d="${date}" data-id="${b.id}">Postpone</button>`:""}</span>
+      <button class="ib" data-act="blk-edit" data-id="${b.id}" aria-label="Edit session">⋯</button></div>
+    ${editing?`<div class="task-detail"><div class="grid2">
+      <label>Title<input value="${esc(b.label||"")}" placeholder="${esc(blockTitle(b))}" data-ch="blk-f" data-f="label" data-d="${date}" data-id="${b.id}"></label>
+      <label>Folder<select data-ch="blk-f" data-f="folder" data-d="${date}" data-id="${b.id}">${folderOptions(f)}</select></label>
+      <label>Start<input type="time" value="${b.start}" data-ch="blk-f" data-f="start" data-d="${date}" data-id="${b.id}"></label>
+      <label>End<input type="time" value="${b.end}" data-ch="blk-f" data-f="end" data-d="${date}" data-id="${b.id}"></label>
+      <label>Move to day<input type="date" value="${date}" data-ch="blk-move" data-d="${date}" data-id="${b.id}"></label>
+      <label class="chk-l"><input type="checkbox" ${b.locked?"checked":""} data-ch="blk-lock" data-d="${date}" data-id="${b.id}"> Locked (never moved by replanning)</label></div>
+      <div class="row-btns"><button class="btn sm danger" data-act="blk-del" data-d="${date}" data-id="${b.id}">Remove session</button></div></div>`:""}
+  </div>`;
+}
+
+/* ---------- Planner ---------- */
+function viewPlanner(){
+  const v=ui.plannerView||"week", base=ui.plannerDate||today(), wk=mondayOf(base), p=getPlan(wk);
+  const mode=ui.weekMode||"list";
+  const range=v==="day"?fmtUS(base):v==="month"?parseD(base).toLocaleDateString("en-US",{month:"long",year:"numeric"}):v==="timeline"?`From ${parseD(mondayOf(base)).toLocaleDateString("en-US",{month:"long",day:"numeric"})} · 16 weeks`:weekRangeUS(wk);
+  let body=v==="month"?plannerMonth(base):v==="timeline"?plannerTimeline():v==="week"&&mode==="list"?weekList(wk):plannerGrid(plannerRange());
+  return `<div class="page planner">
+    <header class="hero"><div><h1 class="big">Planner</h1>
+        <div class="rangenav"><button class="ib" data-act="pl-nav" data-v="-1" aria-label="Previous">‹</button><span>${esc(range)}</span><button class="ib" data-act="pl-nav" data-v="1" aria-label="Next">›</button>${base!==today()&&mondayOf(base)!==mondayOf(today())?`<button class="lnk" data-act="pl-nav" data-v="0">Back to today</button>`:""}</div></div>
+      <div class="hero-r">${syncCorner()}</div></header>
+    <section class="banner slim">${alpsArt()}<div class="banner-in row">
+      <div class="seg big">${[["day","Day"],["week","Week"],["month","Month"],["timeline","Timeline"]].map(([k,l])=>`<button data-act="pl-view" data-v="${k}" aria-pressed="${v===k}">${l}</button>`).join("")}</div>
+      ${v==="week"?`<div class="seg big ic-seg"><button data-act="wk-mode" data-v="list" aria-pressed="${mode==="list"}" title="List">${ic("list")}<span>List</span></button><button data-act="wk-mode" data-v="grid" aria-pressed="${mode==="grid"}" title="Calendar">${ic("grid")}<span>Calendar</span></button></div>`:""}
+    </div></section>
+    ${ui.proposal?proposalPanel():""}${syncReportPanel()}
+    ${v==="week"?`<div class="wk-meta"><span>Budget <input class="num" type="number" min="0" value="${p.capacity||0}" data-ch="wk-cap" data-wk="${wk}">h</span><span class="grow">Priority <input class="ghost inl" value="${esc(p.priority||"")}" placeholder="One sentence for the week" data-ch="wk-pri" data-wk="${wk}"></span><button class="btn sm" data-act="rebalance">Rebalance week</button></div>`:""}
+    ${v==="day"?`<div class="wk-meta"><button class="btn sm" data-act="rebalance">Rebalance day</button></div>`:""}
+    ${(v==="week"&&mode==="grid")||v==="day"?legend():""}
+    ${body}
+    ${ui.plEdit&&dayBlocks(ui.plEdit.date).find(b=>b.id===ui.plEdit.id)?`<section class="sec pl-edit"><div class="sec-h"><h3>Session · ${fmtLong(ui.plEdit.date)}</h3><button class="ib" data-act="pl-edit-close" aria-label="Close">×</button></div>${schedBlock(dayBlocks(ui.plEdit.date).find(b=>b.id===ui.plEdit.id),ui.plEdit.date)}</section>`:""}
+    ${v==="day"||(v==="week"&&mode==="grid")?trayHtml(plannerRange()):""}
+  </div>`;
+}
+function weekRangeUS(wk){const a=parseD(wk),b=parseD(addDays(wk,6));const m=x=>x.toLocaleDateString("en-US",{month:"long"});return a.getMonth()===b.getMonth()?`${m(a)} ${a.getDate()}–${b.getDate()}, ${b.getFullYear()}`:`${m(a)} ${a.getDate()} – ${m(b)} ${b.getDate()}, ${b.getFullYear()}`;}
+ACT["wk-mode"]=el=>{ui.weekMode=el.dataset.v;ui.swapSel=[];render();};
+
+function weekList(wk){
+  const sel=ui.swapSel||[];
+  const rows=[0,1,2,3,4,5,6].map(i=>{
+    const d=addDays(wk,i), ff=focusFolderOf(d), cap=capacityMin(d), pl=plannedMin(d)+doneMin(d), hol=holidayOn(d), dt=dayType(d);
+    const off=(cap===0||dt==="rest")&&!pl, isSel=sel.includes(d), dls=allDeadlines().filter(x=>x.date===d&&x.official);
+    const label=hol&&!ff?`<span class="wl-fixed">${ic("lock")} ${esc(hol.title)}</span>`:dt==="rest"&&!ff?`<span class="wl-fixed"><span class="pdot" style="background:var(--faint)"></span> Rest day</span>`:"";
+    return `<div class="wl-row ${isSel?"sel":""} ${d===today()?"is-today":""}">
+      <button class="wl-day" data-act="swap-sel" data-d="${d}" aria-pressed="${isSel}" ${d<today()?"disabled title=\"Past days can't be swapped\"":"title=\"Select to swap focus with another day\""}><b>${DOW[i]} ${parseD(d).getDate()}</b>${d===today()?`<small>today</small>`:""}</button>
+      <div class="wl-focus">${label}<span class="wl-sel ${label?"under":""}"><span class="pdot" style="background:${ff?fColor(ff):"var(--line2)"}"></span><select data-ch="day-focus" data-d="${d}" aria-label="Focus for ${fmtLong(d)}"><option value="">${label?"Add a focus":"No focus"}</option>${folderOptionsGrouped(ff)}</select>${ic("chev")}</span>
+        ${dls.length?`<small class="wl-dl">⚑ ${dls.map(x=>esc(x.title)).join(" · ")}</small>`:""}</div>
+      <button class="wl-pl ${pl>cap*1.1&&cap?"over":""}" data-act="wl-open" data-d="${d}" title="Open this day">${off?"Off":pl?hm(pl):`<span class="muted">${hm(cap)} free</span>`}</button>
+    </div>`;}).join("");
+  return `<div class="wl-wrap ${sel.length?"has-panel":""}">
+    <div class="wl"><div class="h2row"><h2>${mondayOf(today())===wk?"This week":"Week of "+fmt(wk)}</h2><span class="muted small">Select two days to swap their focus</span></div>
+      <div class="wl-head"><span>Day</span><span>Focus</span><span>Planned</span></div>${rows}</div>
+    ${sel.length?swapPanel(sel):""}
+  </div>`;
+}
+ACT["swap-sel"]=el=>{const d=el.dataset.d;let s=(ui.swapSel||[]).slice();if(s.includes(d))s=s.filter(x=>x!==d);else{s.push(d);if(s.length>2)s=s.slice(-2);}ui.swapSel=s;render();};
+ACT["wl-open"]=el=>{ui.dayView=el.dataset.d===today()?null:el.dataset.d;go({view:"today"});};
+function swapPanel(sel){
+  const fl=d=>{const f=focusFolderOf(d);return f?fLabel(f):"No focus";};
+  if(sel.length<2)return `<aside class="swap"><div class="sw-h"><h2>Swap focus days</h2><button class="ib" data-act="swap-cancel" aria-label="Close">×</button></div><p class="muted">Pick a second day to swap with ${fmtLong(sel[0])}.</p></aside>`;
+  const [a,b]=sel.slice().sort(), mv=d=>dayBlocks(d).filter(x=>!x.done&&!x.locked).length;
+  const nA=mv(a), nB=mv(b);
+  return `<aside class="swap"><div class="sw-h"><h2>Swap focus days</h2><button class="ib" data-act="swap-cancel" aria-label="Close">×</button></div>
+    <div class="sw-d"><b>${parseD(a).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})}</b><p>${esc(fl(a))} <span class="arr">→</span> ${esc(fl(b))}</p></div>
+    <div class="sw-mid">${ic("swap")}</div>
+    <div class="sw-d"><b>${parseD(b).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})}</b><p>${esc(fl(b))} <span class="arr">→</span> ${esc(fl(a))}</p></div>
+    ${nA||nB?`<p class="muted small">Flexible sessions move with their focus (${nA} ↔ ${nB}) and are re-timed around each day's calendar.</p>`:""}
+    <p class="sw-lock">${ic("lock")} Calendar events, deadlines, finished and locked sessions stay put.</p>
+    <button class="btn apply" data-act="swap-apply">Apply swap</button><button class="lnk-btn center" data-act="swap-cancel">Cancel</button></aside>`;
+}
+ACT["swap-cancel"]=()=>{ui.swapSel=[];render();};
+ACT["swap-apply"]=()=>{
+  const [a,b]=(ui.swapSel||[]).slice().sort(); if(!a||!b)return;
+  const pa=dayPlan(a), pb=dayPlan(b), take=d=>dayBlocks(d).filter(x=>!x.done&&!x.locked);
+  const ma=take(a), mb=take(b);
+  batchUndo(["plan","tasks"],"swap focus days");
+  const place=(to,list)=>{const placed=[];return list.map(x=>{const dur=blockMin(x);const want=toMin(x.start);
+    const slot=findSlot(to,dur,{exclude:y=>ma.concat(mb).some(z=>z.id===y.id),extra:placed,after:want})||findSlot(to,dur,{exclude:y=>ma.concat(mb).some(z=>z.id===y.id),extra:placed});
+    const s=slot?slot.s:want; placed.push({s,e:s+dur}); return Object.assign({},x,{start:minTo(s),end:minTo(s+dur)});});};
+  const toB=place(b,ma), toA=place(a,mb);
+  const swapF=(d,src)=>editDay(d,x=>{x.focusFolder=src.focusFolder||null;x.focus=src.focus||null;x.focusSub=src.focusSub||null;if(src.preset)x.preset=src.preset;},{noUndo:true,render:false});
+  const fa={focusFolder:pa.focusFolder,focus:pa.focus,focusSub:pa.focusSub,preset:pa.preset}, fb={focusFolder:pb.focusFolder,focus:pb.focus,focusSub:pb.focusSub,preset:pb.preset};
+  swapF(a,fb); swapF(b,fa);
+  editDay(a,x=>{x.blocks=(x.blocks||[]).filter(y=>!ma.some(z=>z.id===y.id)).concat(toA);},{noUndo:true,render:false});
+  editDay(b,x=>{x.blocks=(x.blocks||[]).filter(y=>!mb.some(z=>z.id===y.id)).concat(toB);},{noUndo:true,render:false});
+  update("tasks",s=>{toB.forEach(x=>{const t=x.taskId&&s.items.find(y=>y.id===x.taskId);if(t)t.date=b;});toA.forEach(x=>{const t=x.taskId&&s.items.find(y=>y.id===x.taskId);if(t)t.date=a;});},{noUndo:true,render:false});
+  ui.swapSel=[];render();toastUndo(`Swapped ${fmtLong(a)} and ${fmtLong(b)}.`);
+};

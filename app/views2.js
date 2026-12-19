@@ -49,88 +49,6 @@ ACT["wb-spread"]=()=>{
   ui.welcomeBack=false; toastUndo("Spread across the next two weeks, using about 60% of each day's capacity.");
 };
 
-/* ---------- Today ---------- */
-function viewToday(){
-  const t=ui.dayView||today(), isT=t===today(), rel=daysBetween(today(),t);
-  const dayName=isT?"Today":rel===1?"Tomorrow":rel===-1?"Yesterday":DOW[dow(t)];
-  const dp=dayPlan(t), dt=dayType(t), cap=capacityMin(t), done=doneMin(t), planned=plannedMin(t);
-  const free=calFreeMin(t), focusF=focusFolderOf(t), sug=!focusF?suggestFocus(t):null, season=SEASONS[S.prefs.season]||SEASONS.semester;
-  const evs=eventsOn(t), comm=commuteIntervals(t,evs), blocks=dayBlocks(t);
-  // timeline items
-  const items=[];
-  evs.filter(e=>e.allDay).forEach(e=>items.push({allDay:true,html:`<div class="sch allday"><span class="st">All day</span><div class="task-main"><span>${esc(evTitle(e))}</span><div class="task-meta"><span class="m">${esc(e.calName)}</span></div></div></div>`}));
-  evs.filter(e=>!e.allDay).forEach(e=>items.push({s:e.s,html:`<div class="sch ev ${e.blocking?"blk":"info"}"><span class="st">${minTo(e.s)}–${minTo(e.e)}</span><div class="task-main"><span>${esc(evTitle(e))}</span><div class="task-meta"><span class="m">${esc(e.calName)}${e.blocking?"":" · info only"}</span>${e.loc&&!e.priv?`<span class="m">${esc(e.loc)}</span>`:""}</div></div><span class="lock" title="From Google Calendar. Never changed by Four Lanes.">🔒</span></div>`}));
-  comm.forEach(c=>items.push({s:c.s,html:`<div class="sch comm"><span class="st">${minTo(c.s)}–${minTo(c.e)}</span><div class="task-main"><span>Commute</span><div class="task-meta"><span class="m">estimated from your lectures${S.prefs.trainWork?" · good for flashcards or reading":""}</span></div></div></div>`}));
-  blocks.forEach(b=>items.push({s:toMin(b.start),html:schedBlock(b,t)}));
-  items.sort((a,b)=>(a.allDay?-1:a.s)-(b.allDay?-1:b.s));
-  const nowM=isT?nowMin():9999; let nowPlaced=false; const sched=items.map(i=>{let pre="";if(!nowPlaced&&!i.allDay&&i.s>nowM){nowPlaced=true;pre=`<div class="nowline"><span>${minTo(nowM)}</span></div>`;}return pre+i.html;}).join("");
-  // priorities
-  const inBlock=new Set(blocks.filter(b=>b.taskId).map(b=>b.taskId));
-  const onDay=S.tasks.items.filter(x=>!x.done&&!x.someday&&x.kind!=="idea"&&x.date===t&&!inBlock.has(x.id)&&x.pin!==t);
-  const upcoming=S.tasks.items.filter(x=>!x.done&&!x.someday&&x.kind!=="idea"&&((x.date&&x.date>t&&x.date<=addDays(t,7))||(!x.date&&x.inbox))).sort((a,b)=>(a.date||"9")<(b.date||"9")?-1:1).slice(0,10);
-  const pri=S.tasks.items.filter(x=>x.pin===t&&!x.done), priDone=S.tasks.items.filter(x=>x.pin===t&&x.done);
-  const cands=S.tasks.items.filter(x=>!x.done&&!x.someday&&x.kind!=="idea"&&x.pin!==t&&modeOf(taskLane(x))!=="pause").sort((a,b)=>taskRank(a)-taskRank(b)).slice(0,4);
-  const hw=openHomework().slice(0,3);
-  const dls=allDeadlines().filter(d=>daysBetween(t,d.date)<=14&&d.date>=addDays(t,-2)).slice(0,6);
-  const tm=ui.timer;
-  return `<div class="page today">
-    <div class="daynav"><div class="seg"><button data-act="day-nav" data-v="-1" aria-label="Previous day">‹</button><button data-act="day-nav" data-v="0" aria-pressed="${isT}">Today</button><button data-act="day-nav" data-v="1" aria-pressed="${rel===1}">Tomorrow</button><button data-act="day-nav" data-v="next" aria-label="Next day">›</button></div><input type="date" class="sm" value="${t}" data-ch="day-pick" aria-label="Plan another day"></div>
-    <header class="day-h"><div><h1>${isT?"":`<span class="muted">${dayName} · </span>`}${fmtFull(t)}</h1>
-      <p class="lede">${esc(season.name)} · <select class="inline" data-ch="daytype" data-d="${t}" aria-label="Day type">${Object.entries(DAYTYPES).map(([k,l])=>`<option value="${k}" ${dt===k?"selected":""}>${l}${!(S.prefs.dayTypes||{})[t]&&dt===k?" (detected)":""}</option>`).join("")}</select> · <b>${hm(Math.max(0,cap-done))}</b> of focus ${isT?"left":"available"}${S.calendar.lastSync?` · ${hm(free)} free in your calendar`:""}</p></div>
-      <div class="cal-box">${calStatus()}${refreshBtn()}</div></header>
-    ${isT?welcomePanel()+syncReportPanel():""}
-    ${tm&&isT?`<section class="timer"><span class="pulse"></span><div class="task-main"><b>${esc(tm.label)}</b><span class="muted" id="timer-el">${timerText()}</span></div><button class="btn sm primary" data-act="timer-stop">Stop and log</button><button class="ib" data-act="timer-cancel" aria-label="Discard timer">×</button></section>`:""}
-    <section class="sec focus-bar">
-      <div class="fb-row"><label class="fb-l">Main focus<select data-ch="day-focus" data-d="${t}"><option value="">None yet</option>${folderOptions(focusF)}</select></label>
-        <label class="fb-l">Day style<select data-ch="day-preset" data-d="${t}">${PRESETS.map(([k,l])=>`<option value="${k}" ${(dp.preset||"focus")===k?"selected":""}>${l}</option>`).join("")}</select></label>
-        <label class="fb-l">Time available<select data-ch="day-cap" data-d="${t}">${[0,30,45,60,90,120,150,180,240,270,300,360].map(m=>`<option value="${m}" ${Math.abs(cap-m)<8?"selected":""}>${m?hm(m):"None"}</option>`).join("")}${![0,30,45,60,90,120,150,180,240,270,300,360].some(m=>Math.abs(cap-m)<8)?`<option selected value="${cap}">${hm(cap)}</option>`:""}</select></label>
-        <div class="fb-btns"><button class="btn primary" data-act="gen-plan" data-d="${t}">${isT?"Generate plan":`Plan ${dayName.toLowerCase()==="tomorrow"?"tomorrow":fmtLong(t)}`}</button>${isT?`<button class="btn" data-act="replan-open">Replan day</button>`:""}</div></div>
-      ${sug?`<p class="sug">Suggested focus: <b>${esc(fLabel(sug.folder))}</b> <span class="muted">(${esc(sug.why)})</span> <button class="btn xs" data-act="use-sug" data-id="${sug.folder}" data-d="${t}">Use</button> ${ruleTag}</p>`:""}
-      ${ui.replanOpen&&isT?replanPanel(t):""}
-      ${planned>cap*1.15&&cap>0?`<p class="warn">Planned ${hm(planned)} against ${hm(cap)} of realistic focus time. Trim or replan.</p>`:""}
-    </section>
-    <div class="cols">
-      <div class="col-main">${sec("Schedule",sched,{always:true,empty:S.calendar.lastSync?"Nothing scheduled. Pick a focus and press Generate plan.":"Nothing scheduled. Connect your calendar (top right) so plans fit around lectures.",right:`<button class="lnk" data-act="go" data-v="planner">Open planner</button>`})}</div>
-      <div class="col-side">
-        ${isT?"":sec(`On ${dayName==="Tomorrow"?"tomorrow":fmtLong(t)}`,`${onDay.map(x=>taskRow(x)).join("")}<input class="ghost add" placeholder="+ Task for ${esc(dayName==="Tomorrow"?"tomorrow":fmtLong(t))}" data-enter="day-add" data-d="${t}" data-fk="day-add-${t}">`,{always:true})}
-        ${isT?sec("Three priorities",`${pri.map(x=>taskRow(x)).join("")}${priDone.map(x=>taskRow(x)).join("")}
-          ${pri.length<3?`<input class="ghost add" placeholder="+ Add a priority for today" data-enter="pri-add" data-fk="pri-add">`:""}
-          ${pri.length<3&&cands.length?`<div class="cands"><span class="muted small">Pick from:</span>${cands.map(c=>`<button class="cand" data-act="task-today" data-id="${c.id}">${esc(c.text)}</button>`).join("")}${hw.map(x=>`<button class="cand" data-act="hw-pri" data-k="${x.key}" data-c="${x.c.id}" data-id="${x.i.id}">${esc(x.c.name.split(" ")[0])}: ${esc(x.i.text)}</button>`).join("")}</div>`:""}`,{always:true})+(onDay.length?sec("Also on today",onDay.map(x=>taskRow(x)).join("")):""):""}
-        ${sec("Upcoming",upcoming.map(x=>taskRow(x)).join(""),{right:`<span class="muted small">next 7 days + just captured</span>`})}
-        ${sec("Deadlines",dls.map(d=>dlRow(d)).join(""),{right:`<button class="lnk" data-act="go" data-v="goals">All</button>`})}
-        ${continueList()}
-      </div>
-    </div>
-  </div>`;
-}
-function continueList(){
-  const r=(S.prefs.recent||[]).filter(x=>(x.type==="folder"&&fById(x.id)&&!fById(x.id).archived)||(x.type==="note"&&N[x.id]&&!N[x.id].archived)||(x.type==="material"&&S.materials.items.find(m=>m.id===x.id))).slice(0,4);
-  if(!r.length)return "";
-  return sec("Continue",r.map(x=>{if(x.type==="folder")return `<button class="li" data-act="go-folder" data-id="${x.id}"><span>${esc(fLabel(x.id))}</span><small>${relTime(x.at)}</small></button>`;
-    if(x.type==="note")return `<button class="li" data-act="open-note" data-id="${x.id}"><span>✎ ${esc(N[x.id].title||"Untitled note")}</span><small>${relTime(x.at)}</small></button>`;
-    const m=S.materials.items.find(y=>y.id===x.id);return `<a class="li" href="${esc(safeUrl(m.url))}" target="_blank" rel="noopener"><span>↗ ${esc(m.title)}</span><small>${relTime(x.at)}</small></a>`;}).join(""));
-}
-function schedBlock(b,date){
-  const f=blockFolder(b), plats=f?platformsFor(f):[], t=b.taskId?tById(b.taskId):null;
-  const past=date===today()&&toMin(b.end)<nowMin()&&!b.done;
-  const editing=ui.openTask==="b-"+b.id;
-  return `<div class="sch blk-w ${b.done?"done":""} ${past?"missed":""}" style="--c:${f?fColor(f):`var(--${b.lane||"other"})`}">
-    <span class="st">${b.start}–${b.end}</span>
-    <div class="task-main"><span>${b.locked?"🔒 ":""}${esc(blockTitle(b))}</span><div class="task-meta">${f?chip(f):""}<span class="m">${hm(blockMin(b))}</span>${b.gen?`<span class="m">auto-planned</span>`:""}${past?`<span class="m late">missed</span>`:""}${b.done&&b.actual?`<span class="m">logged ${hm(b.actual)}</span>`:""}</div></div>
-    <div class="sch-acts">${!b.done?`<button class="btn xs" data-act="blk-start" data-d="${date}" data-id="${b.id}">Start</button><button class="btn xs" data-act="blk-done" data-d="${date}" data-id="${b.id}">Done</button>`:`<button class="btn xs" data-act="blk-undone" data-d="${date}" data-id="${b.id}">Undo</button>`}
-      ${plats.map(p=>`<a class="btn xs" href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener" data-act="mat-open" data-id="${p.id}">Open ${esc(p.title)} ↗</a>`).join("")}
-      ${!b.done&&!b.locked?`<button class="btn xs" data-act="blk-postpone" data-d="${date}" data-id="${b.id}">Postpone</button>`:""}
-      <button class="ib" data-act="blk-edit" data-id="${b.id}" aria-label="Edit session">⋯</button></div>
-    ${editing?`<div class="task-detail"><div class="grid2">
-      <label>Title<input value="${esc(b.label||"")}" placeholder="${esc(blockTitle(b))}" data-ch="blk-f" data-f="label" data-d="${date}" data-id="${b.id}"></label>
-      <label>Folder<select data-ch="blk-f" data-f="folder" data-d="${date}" data-id="${b.id}">${folderOptions(f)}</select></label>
-      <label>Start<input type="time" value="${b.start}" data-ch="blk-f" data-f="start" data-d="${date}" data-id="${b.id}"></label>
-      <label>End<input type="time" value="${b.end}" data-ch="blk-f" data-f="end" data-d="${date}" data-id="${b.id}"></label>
-      <label>Move to day<input type="date" value="${date}" data-ch="blk-move" data-d="${date}" data-id="${b.id}"></label>
-      <label class="chk-l"><input type="checkbox" ${b.locked?"checked":""} data-ch="blk-lock" data-d="${date}" data-id="${b.id}"> Locked (never moved by replanning)</label></div>
-      <div class="row-btns"><button class="btn sm danger" data-act="blk-del" data-d="${date}" data-id="${b.id}">Remove session</button></div></div>`:""}
-  </div>`;
-}
 function blkUpd(date,id,fn,label,opts){return editDay(date,d=>{const b=(d.blocks||[]).find(x=>x.id===id);if(b)fn(b,d);},Object.assign({label:label||"session",coalesce:true},opts||{}));}
 ACT["blk-edit"]=el=>{ui.openTask=ui.openTask==="b-"+el.dataset.id?null:"b-"+el.dataset.id;render();};
 CH["blk-f"]=el=>{const f=el.dataset.f;blkUpd(el.dataset.d,el.dataset.id,b=>{
@@ -229,24 +147,6 @@ ACT["rp"]=el=>{const v=el.dataset.v,d=today();let r;
 /* ---------- Planner ---------- */
 const HOUR_PX=44;
 function plannerRange(){const v=ui.plannerView,base=ui.plannerDate||today();if(v==="day")return [base];const wk=mondayOf(base);return [0,1,2,3,4,5,6].map(i=>addDays(wk,i));}
-function viewPlanner(){
-  const v=ui.plannerView||"week", base=ui.plannerDate||today();
-  const title=v==="day"?fmtFull(base):v==="month"?parseD(base).toLocaleDateString("en-GB",{month:"long",year:"numeric"}):v==="timeline"?"Next 16 weeks":weekLabel(mondayOf(base));
-  let body=v==="month"?plannerMonth(base):v==="timeline"?plannerTimeline():plannerGrid(plannerRange());
-  const wk=mondayOf(base), p=getPlan(wk);
-  return `<div class="page planner">
-    <div class="pl-h"><h1>${esc(title)}</h1>
-      <div class="pl-tools">${seg([["day","Day"],["week","Week"],["month","Month"],["timeline","Timeline"]],v,"pl-view")}
-        <div class="seg"><button data-act="pl-nav" data-v="-1" aria-label="Previous">‹</button><button data-act="pl-nav" data-v="0">Today</button><button data-act="pl-nav" data-v="1" aria-label="Next">›</button></div>
-        ${refreshBtn()}${v==="week"||v==="day"?`<button class="btn sm" data-act="rebalance">Rebalance ${v==="day"?"day":"week"}</button>`:""}</div></div>
-    <div class="pl-sub">${calStatus()}${v==="week"?`<span class="muted">Weekly budget: <input class="num" type="number" min="0" value="${p.capacity||0}" data-ch="wk-cap" data-wk="${wk}">h · priority: <input class="ghost inl" value="${esc(p.priority||"")}" placeholder="One sentence for the week" data-ch="wk-pri" data-wk="${wk}"></span>`:""}</div>
-    ${ui.proposal?proposalPanel():""}${syncReportPanel()}
-    ${v==="week"||v==="day"?legend():""}
-    ${body}
-    ${ui.plEdit&&dayBlocks(ui.plEdit.date).find(b=>b.id===ui.plEdit.id)?`<section class="sec pl-edit"><div class="sec-h"><h3>Session · ${fmtLong(ui.plEdit.date)}</h3><button class="ib" data-act="pl-edit-close" aria-label="Close">×</button></div>${schedBlock(dayBlocks(ui.plEdit.date).find(b=>b.id===ui.plEdit.id),ui.plEdit.date)}</section>`:""}
-    ${v==="week"||v==="day"?trayHtml(plannerRange()):""}
-  </div>`;
-}
 const legend=()=>`<div class="legend"><span><i class="lg dl"></i>Official deadline</span><span><i class="lg ev"></i>Fixed appointment</span><span><i class="lg info"></i>Info only</span><span><i class="lg fl"></i>Flexible session</span><span><i class="lg lk"></i>Locked</span><span class="muted">Drag sessions to move, drag the bottom edge to resize, click an empty slot to add.</span></div>`;
 ACT["pl-view"]=el=>{ui.plannerView=el.dataset.v;saveUi();render();};
 ACT["pl-nav"]=el=>{const n=Number(el.dataset.v),v=ui.plannerView,b=ui.plannerDate||today();

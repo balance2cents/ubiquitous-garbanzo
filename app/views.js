@@ -99,7 +99,7 @@ function treeRow(f,depth){
   let html=`<div class="tr ${act?"act":""}" style="--d:${depth}" draggable="true" data-fid="${f.id}">
     ${ch.length?`<button class="tw" data-act="tree-toggle" data-id="${f.id}" aria-label="${exp?"Collapse":"Expand"}" aria-expanded="${exp}">${exp?"▾":"▸"}</button>`:`<span class="tw"></span>`}
     ${renaming?`<input class="ren" value="${esc(f.name)}" data-enter="rename-save" data-ch="rename-save" data-id="${f.id}" data-fk="ren-${f.id}">`
-      :`<button class="tl" data-act="go-folder" data-id="${f.id}"><span class="fi" style="color:${fColor(f)}">${esc(f.icon||(f.parent?"●":"◆"))}</span><span class="fn">${esc(f.name)}</span>${n?`<span class="cnt">${n}</span>`:""}</button>`}
+      :`<button class="tl" data-act="go-folder" data-id="${f.id}">${depth===0&&!f.icon?`<span class="fi top">${ic("folder")}</span>`:`<span class="fi" style="color:${fColor(f)}">${esc(f.icon||"●")}</span>`}<span class="fn">${esc(f.name)}</span>${n?`<span class="cnt">${n}</span>`:""}</button>`}
     ${f.kind==="course"&&!renaming?platformsFor(f.id).slice(0,1).map(p=>`<a class="ib plat-ib" href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener" data-act="mat-open" data-id="${p.id}" title="Open ${esc(p.title)}" aria-label="Open ${esc(p.title)}">◎</a>`).join(""):""}
     <button class="ib more" data-act="menu" data-id="${f.id}" aria-label="Folder options">⋯</button>
   </div>`;
@@ -118,23 +118,6 @@ function folderMenu(f){
     <div class="swatches">${COLORS.map(c=>`<button class="sw col" data-act="f-color" data-id="${f.id}" data-v="${c}" style="background:${c||"var(--"+(laneOf(f.id)||"other")+")"}" aria-label="${c?"Color":"Default color"}"></button>`).join("")}</div>
     <button data-act="f-archive" data-id="${f.id}">Archive</button>
     <button class="danger" data-act="f-delete" data-id="${f.id}">Delete…</button>
-  </div>`;
-}
-function renderSide(){
-  const inboxN=S.tasks.items.filter(t=>(isInbox(t)||(t.inbox&&!t.done&&!t.someday))&&t.kind!=="idea").length+Object.values(N).filter(n=>!n.folder&&!n.archived).length;
-  const nav=(v,label,icon,extra)=>`<button class="nv ${ui.route.view===v?"act":""}" data-act="go" data-v="${v}"><span class="ni">${icon}</span>${label}${extra||""}</button>`;
-  const pins=FOLD().filter(f=>f.pinned&&!f.archived), pinNotes=Object.values(N).filter(n=>n.pinned&&!n.archived);
-  const rec=(S.prefs.recent||[]).filter(r=>r.type==="folder"?fById(r.id)&&!fById(r.id).archived:r.type==="note"?N[r.id]&&!N[r.id].archived:false).slice(0,4);
-  return `<div class="side-in">
-    <div class="brand"><span class="logo">Four Lanes</span><button class="ib only-m" data-act="side-close" aria-label="Close menu">×</button></div>
-    <button class="search-btn" data-act="pal-open"><span>Search or jump to…</span><kbd>⌘K</kbd></button>
-    <nav class="nav">${nav("today","Today","☀")}${nav("planner","Planner","▦")}${nav("goals","Goals & Deadlines","⚑")}${nav("inbox","Inbox","⇣",inboxN?`<span class="cnt">${inboxN}</span>`:"")}</nav>
-    ${pins.length||pinNotes.length?`<div class="sh">Pinned</div><div class="mini">${pins.map(f=>`<button class="nv sm" data-act="go-folder" data-id="${f.id}"><span class="fi" style="color:${fColor(f)}">${esc(f.icon||"●")}</span>${esc(f.name)}</button>`).join("")}${pinNotes.map(n=>`<button class="nv sm" data-act="open-note" data-id="${n.id}"><span class="fi">✎</span>${esc(n.title||"Untitled")}</button>`).join("")}</div>`:""}
-    ${rec.length?`<div class="sh">Continue where you left off</div><div class="mini">${rec.map(r=>r.type==="folder"?`<button class="nv sm" data-act="go-folder" data-id="${r.id}"><span class="fi" style="color:${fColor(r.id)}">↺</span>${esc(fLabel(r.id))}</button>`:`<button class="nv sm" data-act="open-note" data-id="${r.id}"><span class="fi">↺</span>${esc(N[r.id].title||"Untitled note")}</button>`).join("")}</div>`:""}
-    <div class="sh">My Spaces <button class="ib" data-act="f-new" data-id="" aria-label="New space" title="New space">+</button></div>
-    <div class="tree" data-drop-root="1">${kids(null).map(f=>treeRow(f,0)).join("")}</div>
-    <div class="sh">More</div>
-    <nav class="nav sec2">${nav("review","Weekly review","↻")}${nav("analytics","Analytics","∿")}${nav("archive","Archive","▤")}${nav("settings","Settings","⚙")}<button class="nv" data-act="ai-toggle"><span class="ni">✦</span>AI assistant</button></nav>
   </div>`;
 }
 ACT["side-open"]=()=>{ui.sideOpen=true;render();};

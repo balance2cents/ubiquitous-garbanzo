@@ -17,6 +17,7 @@ function render(){
   v.innerHTML=html;
   window.scrollTo(0,sy);
   if(r==="planner"&&!ui.plScrolled){const pg=v.querySelector(".pgrid");if(pg){const first=Math.max(0,(8-Math.min(S.prefs.startHour||8,7))*HOUR_PX);pg.scrollTop=first;}ui.plScrolled=true;}
+  document.body.dataset.view=r;
   renderAi();
   document.getElementById("undo-btn").disabled=!UNDO.length;
   if(ui.renaming){const el=document.querySelector(".ren");if(el&&document.activeElement!==el){el.focus();el.select();}}

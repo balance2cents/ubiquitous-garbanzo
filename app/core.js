@@ -255,6 +255,10 @@ function fColor(f){f=typeof f==="string"?fById(f):f;if(!f)return "var(--faint)";
 function fIcon(f){if(f.icon)return f.icon;if(!f.parent)return "◆";const k=kids(f.id).length;return k?"▸":"●";}
 function fLabel(id){const f=fById(id);return f?f.name:"Inbox";}
 function fPathLabel(id){return fPath(id).map(f=>f.name).join(" / ");}
+// Folders grouped by space, no indentation in the visible label (for big focus selects)
+function folderOptionsGrouped(sel){
+  return kids(null).map(r=>`<optgroup label="${esc(r.name)}"><option value="${r.id}" ${sel===r.id?"selected":""}>${esc(r.name)} (any)</option>${subtree(r.id).slice(1).map(fById).filter(f=>f&&!f.archived&&!fPath(f.id).some(x=>x.archived)).map(f=>`<option value="${f.id}" ${sel===f.id?"selected":""}>${esc(f.name)}</option>`).join("")}</optgroup>`).join("");
+}
 // All folders flattened depth-first, for selects
 function folderOptions(sel,opts){
   opts=opts||{};let out=opts.inbox?`<option value="" ${!sel?"selected":""}>Inbox (unsorted)</option>`:"";

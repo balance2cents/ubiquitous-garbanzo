@@ -523,7 +523,7 @@ h1.big{font:500 3.6rem/1 var(--serif);letter-spacing:-.025em}
 .h2row h2{font:500 2.1rem/1.1 var(--serif);letter-spacing:-.02em}
 .h2row.sm{margin:26px 0 6px}.h2row.sm h3{font-size:1.25rem}
 .sched{border-top:1px solid var(--line)}
-.srow{display:grid;grid-template-columns:70px 30px minmax(0,1fr) auto;gap:10px 12px;align-items:center;padding:16px 4px;border-bottom:1px solid var(--line)}
+.srow{display:grid;grid-template-columns:70px 30px minmax(0,1fr);gap:10px 12px;align-items:center;padding:16px 4px;border-bottom:1px solid var(--line)}
 .stime{font:500 1.15rem var(--sans);font-variant-numeric:tabular-nums}
 .srow .ck{width:22px;height:22px;margin:0;border-width:1.5px;border-color:var(--ink2)}
 .srow .ck.on::after{left:7px;top:3px;width:5px;height:10px}
@@ -539,9 +539,10 @@ h1.big{font:500 3.6rem/1 var(--serif);letter-spacing:-.025em}
 .srow.done .sbody b{text-decoration:line-through;color:var(--muted)}
 .srow.missed .stime{color:var(--warn)}
 .srow.blk{box-shadow:inset 3px 0 0 var(--c);padding-left:14px}
-.sacts{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
-.more-acts{display:none;gap:4px}
-.srow:hover .more-acts,.srow:focus-within .more-acts{display:flex}
+.sacts{grid-column:3;display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px}
+.srow.is-running{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.btn.start.running{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.js-timer{font-variant-numeric:tabular-nums;margin-left:4px;opacity:.85}
 .btn.start{background:var(--accent);border-color:var(--accent);color:#fff;padding:8px 18px;font-size:1rem;border-radius:7px}
 .btn.start .ic{width:15px;height:15px}
 .srow .task-detail{grid-column:1/-1}
@@ -600,7 +601,7 @@ h1.big{font:500 3.6rem/1 var(--serif);letter-spacing:-.025em}
 @media (max-width:760px){
   h1.big{font-size:2.6rem}.focus-big select{font-size:1.9rem}.banner-in{max-width:100%;padding:20px}.banner{min-height:130px}
   .banner .art{opacity:.45}
-  .srow{grid-template-columns:52px 26px minmax(0,1fr);padding:12px 2px}.srow.blk{padding-left:10px}.sacts{grid-column:2/-1;justify-content:flex-start}.more-acts{display:flex}
+  .srow{grid-template-columns:52px 26px minmax(0,1fr);padding:12px 2px}.srow.blk{padding-left:10px}.sacts{grid-column:3}
   .hero-r{width:100%;justify-content:space-between}.corner{align-items:flex-start}
   .cu{grid-template-columns:60px 1fr}.cu .risk{grid-column:2;justify-self:start}
   .stime{font-size:.98rem}

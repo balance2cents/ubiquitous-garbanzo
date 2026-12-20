@@ -281,7 +281,7 @@ function afterLoad(){
   render();
   if(S.calendar.lastSync&&S.calendar.autoRefresh!==false&&Date.now()-S.calendar.lastSync>10*60*1000)calRefresh(false);
 }
-setInterval(()=>{const e=document.getElementById("timer-el");if(e)e.textContent=timerText();},1000);
+setInterval(()=>{document.querySelectorAll(".js-timer").forEach(e=>{e.textContent=e.closest(".srow")?timerClock():timerText();});},1000);
 setInterval(()=>{if(ui.route.view==="today"&&!isEditing()&&!pd)render();},5*60*1000);
 window.addEventListener("beforeunload",ev=>{if(dirty.size||noteDirty.size){[...dirty].forEach(flush);[...noteDirty].forEach(flushNote);ev.preventDefault();}});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"){[...dirty].forEach(k=>{clearTimeout(timers[k]);flush(k);});[...noteDirty].forEach(id=>{clearTimeout(noteTimers[id]);flushNote(id);});}});

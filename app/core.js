@@ -238,7 +238,7 @@ function editDay(date,fn,opts){return editPlan(mondayOf(date),p=>{const days=p.d
 const blockMin=b=>Math.max(0,toMin(b.end)-toMin(b.start));
 function dayBlocks(date){return [...(dayPlan(date).blocks||[])].sort((a,b)=>toMin(a.start)-toMin(b.start));}
 function actual(wk,lane){let s=0;for(let i=0;i<7;i++){const d=S.log.days[addDays(wk,i)];if(d&&d[lane])s+=d[lane];}return s;}
-function logHours(date,lane,hours){update("log",s=>{const day=s.days[date]||(s.days[date]={});day[lane]=Math.max(0,Math.round(((day[lane]||0)+hours)*100)/100);},{render:false,label:"time log"});}
+function logHours(date,lane,hours){update("log",s=>{const day=s.days[date]||(s.days[date]={});day[lane]=Math.max(0,Math.round(((day[lane]||0)+hours)*10000)/10000);},{render:false,label:"time log"});}
 function modeOf(lane,date){return (getPlan(mondayOf(date||today())).modes||{})[lane]||"maintain";}
 
 /* ---------- folders ---------- */

@@ -76,21 +76,23 @@ ACT["blk-del"]=el=>{const b=dayBlocks(el.dataset.d).find(x=>x.id===el.dataset.id
   editDay(el.dataset.d,d=>{d.blocks=(d.blocks||[]).filter(x=>x.id!==el.dataset.id);},{noUndo:true,render:false});
   if(b&&b.taskId)update("tasks",s=>{const t=s.items.find(x=>x.id===b.taskId);if(t&&t.date===el.dataset.d)t.date=null;},{noUndo:true,render:false});
   ui.openTask=null;render();toastUndo("Session removed. The task stays open.");};
-function blkComplete(date,id,minutes){
+// exact durations: "3:36", "1:02:05"
+function fmtSec(sec){sec=Math.round(sec);const H=Math.floor(sec/3600),M=Math.floor(sec/60)%60,S=sec%60;return H?`${H}:${pad(M)}:${pad(S)}`:`${M}:${pad(S)}`;}
+function blkComplete(date,id,minutes,opts){
   const b=dayBlocks(date).find(x=>x.id===id); if(!b)return;
   const prev=b.logged||0, m=minutes!=null?minutes:Math.max(0,blockMin(b)-prev), total=prev+m;
   batchUndo(["plan","log","tasks","school"],"complete session");
-  editDay(date,d=>{const x=(d.blocks||[]).find(y=>y.id===id);if(x){x.done=true;x.actual=total;}},{noUndo:true,render:false});
-  update("log",s=>{const day=s.days[date]||(s.days[date]={});day[b.lane||"other"]=Math.round(((day[b.lane||"other"]||0)+m/60)*100)/100;},{noUndo:true,render:false});
+  editDay(date,d=>{const x=(d.blocks||[]).find(y=>y.id===id);if(x){x.done=true;x.actual=total;if(opts&&opts.exact)x.actualSec=Math.round(total*60);else delete x.actualSec;}},{noUndo:true,render:false});
+  update("log",s=>{const day=s.days[date]||(s.days[date]={});day[b.lane||"other"]=Math.round(((day[b.lane||"other"]||0)+m/60)*10000)/10000;},{noUndo:true,render:false});
   if(b.taskId)update("tasks",s=>{const t=s.items.find(x=>x.id===b.taskId);if(t&&!t.done){t.done=true;t.doneAt=today();if(t.rec){const nd=nextRecurDate(t.rec,t.date||today());if(nd)s.items.push(Object.assign(clone(t),{id:"t"+uid(),done:false,doneAt:null,date:nd,pin:null}));t.rec=null;}}},{noUndo:true,render:false});
   if(b.hw)update("school",s=>{const d=((s.weeks[b.hw.key]||{})[b.hw.cid])||{};const i=(d.items||[]).find(x=>x.id===b.hw.iid);if(i)i.done=true;},{noUndo:true,render:false});
-  render(); toastUndo(`Done · ${hm(total)} logged to ${LANE[b.lane||"other"].name}.`);
+  render(); toastUndo(opts&&opts.exact?`Done ✓ Logged exactly ${fmtSec(total*60)} (planned ${hm(blockMin(b))}).`:`Done · ${hm(total)} logged to ${LANE[b.lane||"other"].name}.`);
 }
 ACT["blk-done"]=el=>blkComplete(el.dataset.d,el.dataset.id);
 ACT["blk-undone"]=el=>{const b=dayBlocks(el.dataset.d).find(x=>x.id===el.dataset.id);if(!b)return;
   batchUndo(["plan","log","tasks"],"reopen session");
   editDay(el.dataset.d,d=>{const x=(d.blocks||[]).find(y=>y.id===b.id);if(x){x.done=false;x.logged=0;}},{noUndo:true,render:false});
-  update("log",s=>{const day=s.days[el.dataset.d];if(day)day[b.lane||"other"]=Math.max(0,Math.round(((day[b.lane||"other"]||0)-(b.actual||blockMin(b))/60)*100)/100);},{noUndo:true,render:false});
+  update("log",s=>{const day=s.days[el.dataset.d];if(day)day[b.lane||"other"]=Math.max(0,Math.round(((day[b.lane||"other"]||0)-(b.actual||blockMin(b))/60)*10000)/10000);},{noUndo:true,render:false});
   if(b.taskId)update("tasks",s=>{const t=s.items.find(x=>x.id===b.taskId);if(t){t.done=false;t.doneAt=null;}},{noUndo:true});};
 ACT["blk-postpone"]=el=>{
   const date=el.dataset.d,b=dayBlocks(date).find(x=>x.id===el.dataset.id); if(!b)return;
@@ -107,14 +109,10 @@ ACT["timer-pause"]=()=>{const tm=ui.timer;if(!tm||tm.pausedAt)return;tm.pausedAt
 ACT["timer-resume"]=()=>{const tm=ui.timer;if(!tm||!tm.pausedAt)return;tm.pausedTotal=(tm.pausedTotal||0)+Date.now()-tm.pausedAt;tm.pausedAt=null;saveUi();render();};
 function timerClock(){const tm=ui.timer;if(!tm)return "";const s=Math.floor(timerMs(tm)/1000);return `${Math.floor(s/3600)?Math.floor(s/3600)+":":""}${pad(Math.floor(s/60)%60)}:${pad(s%60)}`;}
 function timerText(){const tm=ui.timer;if(!tm)return "";const s=Math.floor(timerMs(tm)/1000);return `${Math.floor(s/3600)?Math.floor(s/3600)+":":""}${pad(Math.floor(s/60)%60)}:${pad(s%60)} ${tm.pausedAt?"paused":"running"}`;}
-ACT["timer-stop"]=()=>{const tm=ui.timer;if(!tm)return;const m=Math.max(1,Math.round(timerMs(tm)/60000));ui.timer=null;saveUi();
+ACT["timer-stop"]=()=>{const tm=ui.timer;if(!tm)return;const sec=Math.max(1,Math.round(timerMs(tm)/1000)), m=sec/60;ui.timer=null;saveUi();
   const b=tm.blockId&&dayBlocks(tm.date).find(x=>x.id===tm.blockId);
-  if(b&&(b.logged||0)+m>=blockMin(b)-10)blkComplete(tm.date,tm.blockId,m);
-  else if(b){batchUndo(["plan","log"],"log time");
-    editDay(tm.date,d=>{const x=(d.blocks||[]).find(y=>y.id===b.id);if(x)x.logged=(x.logged||0)+m;},{noUndo:true,render:false});
-    update("log",s=>{const day=s.days[tm.date]||(s.days[tm.date]={});day[b.lane||"other"]=Math.round(((day[b.lane||"other"]||0)+m/60)*100)/100;},{noUndo:true});
-    toastUndo(`Logged ${hm(m)} (${hm((b.logged||0)+m)} of ${hm(blockMin(b))}). Session stays open: tick it when you're finished.`);}
-  else{logHours(today(),tm.lane,m/60);render();toastUndo(`Logged ${hm(m)}.`);}};
+  if(b)blkComplete(tm.date,tm.blockId,m,{exact:true});
+  else{logHours(today(),tm.lane,m/60);render();toastUndo(`Logged exactly ${fmtSec(sec)}.`);}};
 ACT["timer-cancel"]=()=>{ui.timer=null;saveUi();render();};
 KEY["pri-add"]=el=>{const v=el.value.trim();if(!v)return;if(S.tasks.items.filter(x=>x.pin===today()&&!x.done).length>=3){toast("Three is the limit.");return;}const p=parseCapture(v);addTask({text:p.text,folder:p.folder,date:today(),pin:today(),dur:p.dur,due:p.due});};
 ACT["hw-pri"]=el=>{const x=allHomework().find(y=>y.key===el.dataset.k&&y.c.id===el.dataset.c&&y.i.id===el.dataset.id);if(!x)return;

@@ -107,7 +107,7 @@ function viewToday(){
         <div class="daynav"><button class="ib" data-act="day-nav" data-v="-1" aria-label="Previous day">‹</button><button class="dn ${isT?"on":""}" data-act="day-nav" data-v="0">Today</button><button class="dn ${rel===1?"on":""}" data-act="day-nav" data-v="1">Tomorrow</button><button class="ib" data-act="day-nav" data-v="next" aria-label="Next day">›</button><input type="date" class="sm" value="${t}" data-ch="day-pick" aria-label="Pick a day to plan"></div></div>
       <div class="hero-r">${syncCorner()}${isT?`<button class="btn" data-act="replan-open">Replan day</button>`:""}</div></header>
     ${isT?welcomePanel()+syncReportPanel():""}
-    ${tm&&isT?`<section class="timer"><span class="pulse"></span><div class="task-main"><b>${esc(tm.label)}</b><span class="muted js-timer">${timerText()}</span></div><button class="btn sm primary" data-act="timer-stop">Stop and log</button><button class="ib" data-act="timer-cancel" aria-label="Discard timer">×</button></section>`:""}
+    ${tm&&isT?`<section class="timer"><span class="pulse ${tm.pausedAt?"paused":""}"></span><div class="task-main"><b>${esc(tm.label)}</b><span class="muted js-timer">${timerText()}</span></div>${tm.pausedAt?`<button class="btn sm" data-act="timer-resume">Resume</button>`:`<button class="btn sm" data-act="timer-pause">Pause</button>`}<button class="btn sm primary" data-act="timer-stop">Stop and log</button><button class="ib" data-act="timer-cancel" aria-label="Discard timer">×</button></section>`:""}
     <section class="banner">${alpsArt()}<div class="banner-in">
       <span class="eyebrow">Day focus</span>
       <label class="focus-big"><select data-ch="day-focus" data-d="${t}" aria-label="Day focus">${catOptions(focusF,{none:"Choose a focus"})}</select>${ic("chev")}</label>
@@ -167,11 +167,11 @@ KEY["as-save"]=asSave; ACT["as-save"]=asSave;
 function schedBlock(b,date,isNext){
   const f=blockFolder(b), plats=f?platformsFor(f):[];
   const past=date===today()&&toMin(b.end)<nowMin()&&!b.done, editing=ui.openTask==="b-"+b.id, running=ui.timer&&ui.timer.blockId===b.id;
-  return `<div class="srow blk ${b.done?"done":""} ${past&&!running?"missed":""} ${isNext?"next":""} ${running?"is-running":""}" style="--c:${f?fColor(f):`var(--${b.lane||"other"})`}">
+  return `<div class="srow blk ${b.done?"done":""} ${past&&!running?"missed":""} ${isNext?"next":""} ${running?"is-running"+(ui.timer.pausedAt?" is-paused":""):""}" style="--c:${f?fColor(f):`var(--${b.lane||"other"})`}">
     <span class="stime">${b.start}</span>
     <button class="ck ${b.done?"on":""}" data-act="${b.done?"blk-undone":"blk-done"}" data-d="${date}" data-id="${b.id}" aria-label="${b.done?"Mark not done":"Mark done"}"></button>
     <div class="sbody"><b>${b.locked?"🔒 ":""}${esc(blockTitle(b))}</b><small>${hm(blockMin(b))}${f?` · <span class="fdot" style="background:${f?fColor(f):"var(--faint)"}"></span>${esc(fLabel(f))}`:""}${b.gen?" · auto-planned":""}${past?` · <span class="late">missed</span>`:""}${b.done&&b.actual?` · logged ${hm(b.actual)}`:!b.done&&b.logged?` · ${hm(b.logged)} logged so far`:""}</small></div>
-    <div class="sacts">${running?`<button class="btn start running" data-act="timer-stop">■ Stop and log <span class="js-timer">${timerClock()}</span></button><button class="btn xs" data-act="timer-cancel">Discard</button>`
+    <div class="sacts">${running?`<button class="btn start running" data-act="timer-stop">■ Stop and log <span class="js-timer">${timerClock()}</span></button>${ui.timer.pausedAt?`<button class="btn sm" data-act="timer-resume">${ic("play")} Resume</button>`:`<button class="btn sm" data-act="timer-pause">❚❚ Pause</button>`}<button class="btn xs" data-act="timer-cancel">Discard</button>`
         :!b.done&&date===today()?`<button class="btn ${isNext?"start":"sm"}" data-act="blk-start" data-d="${date}" data-id="${b.id}">${ic("play")} Start</button>`:""}
       ${plats.map(p=>`<a class="btn sm" href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener" data-act="mat-open" data-id="${p.id}">${esc(p.title)} ↗</a>`).join("")}
       ${!b.done&&!b.locked&&!running?`<button class="btn sm" data-act="blk-postpone" data-d="${date}" data-id="${b.id}">Postpone</button>`:""}

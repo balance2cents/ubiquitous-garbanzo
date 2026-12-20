@@ -102,9 +102,12 @@ ACT["blk-postpone"]=el=>{
   toastUndo(`Moved to ${fmtLong(to)} ${minTo(st)}.`);
 };
 ACT["blk-start"]=el=>{const b=dayBlocks(el.dataset.d).find(x=>x.id===el.dataset.id);if(!b)return;if(ui.timer&&ui.timer.blockId!==b.id){toast("Another session is running. Stop it first.");return;}ui.timer={start:Date.now(),label:blockTitle(b),date:el.dataset.d,blockId:b.id,lane:b.lane||"other"};saveUi();render();toast("Timer started. Stop it when you're done and the time is logged.");};
-function timerClock(){const tm=ui.timer;if(!tm)return "";const s=Math.floor((Date.now()-tm.start)/1000);return `${Math.floor(s/3600)?Math.floor(s/3600)+":":""}${pad(Math.floor(s/60)%60)}:${pad(s%60)}`;}
-function timerText(){const tm=ui.timer;if(!tm)return "";const s=Math.floor((Date.now()-tm.start)/1000);return `${Math.floor(s/3600)?Math.floor(s/3600)+":":""}${pad(Math.floor(s/60)%60)}:${pad(s%60)} running`;}
-ACT["timer-stop"]=()=>{const tm=ui.timer;if(!tm)return;const m=Math.max(1,Math.round((Date.now()-tm.start)/60000));ui.timer=null;saveUi();
+function timerMs(tm){return Math.max(0,(tm.pausedAt||Date.now())-tm.start-(tm.pausedTotal||0));}
+ACT["timer-pause"]=()=>{const tm=ui.timer;if(!tm||tm.pausedAt)return;tm.pausedAt=Date.now();saveUi();render();};
+ACT["timer-resume"]=()=>{const tm=ui.timer;if(!tm||!tm.pausedAt)return;tm.pausedTotal=(tm.pausedTotal||0)+Date.now()-tm.pausedAt;tm.pausedAt=null;saveUi();render();};
+function timerClock(){const tm=ui.timer;if(!tm)return "";const s=Math.floor(timerMs(tm)/1000);return `${Math.floor(s/3600)?Math.floor(s/3600)+":":""}${pad(Math.floor(s/60)%60)}:${pad(s%60)}`;}
+function timerText(){const tm=ui.timer;if(!tm)return "";const s=Math.floor(timerMs(tm)/1000);return `${Math.floor(s/3600)?Math.floor(s/3600)+":":""}${pad(Math.floor(s/60)%60)}:${pad(s%60)} ${tm.pausedAt?"paused":"running"}`;}
+ACT["timer-stop"]=()=>{const tm=ui.timer;if(!tm)return;const m=Math.max(1,Math.round(timerMs(tm)/60000));ui.timer=null;saveUi();
   const b=tm.blockId&&dayBlocks(tm.date).find(x=>x.id===tm.blockId);
   if(b&&(b.logged||0)+m>=blockMin(b)-10)blkComplete(tm.date,tm.blockId,m);
   else if(b){batchUndo(["plan","log"],"log time");

@@ -36,7 +36,7 @@ function goalCard(g){
     ${open?`<div class="task-detail"><div class="grid2">
       <label>Type<select data-ch="goal-f" data-f="type" data-id="${g.id}">${Object.entries(GOAL_TYPES).map(([k,l])=>`<option value="${k}" ${(g.type||"achievement")===k?"selected":""}>${l}</option>`).join("")}</select></label>
       <label>Target date<input type="date" value="${g.target||""}" data-ch="goal-f" data-f="target" data-id="${g.id}"></label>
-      <label>Folder<select data-ch="goal-f" data-f="folder" data-id="${g.id}"><option value="">None</option>${folderOptions(g.folder)}</select></label>
+      <label>Folder<select data-ch="goal-f" data-f="folder" data-id="${g.id}">${catOptions(g.folder,{none:"None"})}</select></label>
       <label>Progress from<select data-ch="goal-f" data-f="metric" data-id="${g.id}">${[["","Automatic"],["milestones","Milestones"],["tasks","Tasks in folder"],["book","Novel word count"],["german","German levels"],["ects","ECTS tracker"]].map(([v,l])=>`<option value="${v}" ${(g.metric||"")===v?"selected":""}>${l}</option>`).join("")}</select></label></div>
       <label>Success criteria<textarea rows="2" data-ch="goal-f" data-f="criteria" data-id="${g.id}" placeholder="How will you know it's done?">${esc(g.criteria||"")}</textarea></label>
       <label>Why it matters<textarea rows="2" data-ch="goal-f" data-f="why" data-id="${g.id}" placeholder="${esc(lane?(S.config.lanes[lane]||{}).why||"":"")}">${esc(g.why||"")}</textarea></label>
@@ -49,7 +49,7 @@ function goalCard(g){
 const goalUpd=(id,fn,label)=>update("goals",s=>{const g=s.items.find(x=>x.id===id);if(g)fn(g);},{label:label||"goal",coalesce:true});
 ACT["goal-toggle"]=el=>{ui.openGoal=ui.openGoal===el.dataset.id?null:el.dataset.id;render();};
 ACT["goal-done"]=el=>goalUpd(el.dataset.id,g=>{g.done=!g.done;g.doneAt=g.done?today():null;});
-CH["goal-f"]=el=>goalUpd(el.dataset.id,g=>{g[el.dataset.f]=el.value||null;});
+CH["goal-f"]=el=>{const v=el.dataset.f==="folder"?resolveCat(el.value):el.value;goalUpd(el.dataset.id,g=>{g[el.dataset.f]=v||null;});};
 ACT["gm-toggle"]=el=>goalUpd(el.dataset.id,g=>{const m=(g.milestones||[]).find(x=>x.id===el.dataset.m);if(m)m.done=!m.done;});
 CH["gm-f"]=el=>goalUpd(el.dataset.id,g=>{const m=(g.milestones||[]).find(x=>x.id===el.dataset.m);if(m)m[el.dataset.f]=el.value;});
 ACT["gm-del"]=el=>goalUpd(el.dataset.id,g=>{g.milestones=(g.milestones||[]).filter(x=>x.id!==el.dataset.m);});
@@ -60,8 +60,9 @@ KEY["goal-add"]=el=>{const v=el.value.trim();if(!v)return;const p=parseCapture(v
 
 function viewGoals(){
   const tab=ui.goalsTab||"goals";
-  return `<div class="page goals"><h1>Goals & Deadlines</h1>
-    <div class="tabs">${[["goals","Goals"],["deadlines","Deadlines"],["timeline","Timeline"]].map(([k,l])=>`<button aria-selected="${tab===k}" data-act="goals-tab" data-v="${k}">${l}</button>`).join("")}</div>
+  const nG=S.goals.items.filter(g=>!g.archived&&!g.done).length, nx=allDeadlines().find(d=>d.official&&d.date>=today()), risky=allDeadlines().filter(d=>d.official&&d.date>=today()&&daysBetween(today(),d.date)<=30&&["risk","noplan"].includes(deadlineRisk(d).level)).length;
+  return `<div class="page goals">${pageHero("Goals & deadlines",`${plural(nG,"active goal")}${nx?` · next deadline ${parseD(nx.date).toLocaleDateString("en-US",{month:"short",day:"numeric"})}`:""}`)}
+    ${pageBanner(`<span class="eyebrow">Next 30 days</span><span class="bsub">${risky?`<b>${plural(risky,"deadline")}</b> at risk or without preparation`:"Nothing at risk"}</span>${tabSeg([["goals","Goals"],["deadlines","Deadlines"],["timeline","Timeline"]],tab,"goals-tab")}`)}
     ${tab==="deadlines"?viewDeadlines():tab==="timeline"?plannerTimeline():viewGoalList()}</div>`;
 }
 ACT["goals-tab"]=el=>{ui.goalsTab=el.dataset.v;saveUi();render();};
@@ -73,13 +74,13 @@ function viewGoalList(){
 }
 function viewDeadlines(){
   const all=allDeadlines({done:true}), up=all.filter(d=>!d.done&&d.date>=addDays(today(),-14)), met=all.filter(d=>d.done&&d.date>=addDays(today(),-60)).reverse();
-  return `<div class="inline-form dl-add"><input placeholder="Title" id="dl-t" data-fk="dl-t" data-enter="dl-add"><input type="date" id="dl-d"><select id="dl-f">${folderOptions(null,{inbox:false})}</select><select id="dl-y">${DL_TYPES.map(t=>`<option>${t}</option>`).join("")}</select><button class="btn sm primary" data-act="dl-add">Add deadline</button></div>
+  return `<div class="inline-form dl-add"><input placeholder="Title" id="dl-t" data-fk="dl-t" data-enter="dl-add"><input type="date" id="dl-d"><select id="dl-f">${catOptions(null)}</select><select id="dl-y">${DL_TYPES.map(t=>`<option>${t}</option>`).join("")}</select><button class="btn sm primary" data-act="dl-add">Add deadline</button></div>
     ${ui.prep?prepPanel():""}
     ${up.map(d=>dlRow(d,{explain:d.official,prep:true})).join("")||`<p class="empty">No upcoming deadlines.</p>`}
     ${met.length?`<details class="sec"><summary><h3>Recently met <small>${met.length}</small></h3></summary>${met.map(d=>dlRow(d,{risk:false})).join("")}</details>`:""}
     <p class="muted small">⚑ marks official deadlines (school deadlines and ones you add here). They're never moved by planning. Risk compares open work in the deadline's folder with your realistic capacity for that area before the date.</p>`;
 }
-function dlAdd(){const t=document.getElementById("dl-t").value.trim(),d=document.getElementById("dl-d").value,f=document.getElementById("dl-f").value,y=document.getElementById("dl-y").value;
+function dlAdd(){const t=document.getElementById("dl-t").value.trim(),d=document.getElementById("dl-d").value,f=resolveCat(document.getElementById("dl-f").value),y=document.getElementById("dl-y").value;
   if(!t||!d){toast("Title and date, please.");return;}
   const cid=courseIdForFolder(f);
   if(cid&&laneOf(f)==="school")update("school",s=>s.deadlines.push({id:uid(),course:cid,date:d,name:t,type:y,done:false}),{label:"deadline"});
@@ -120,7 +121,8 @@ function defaultReviewWeek(){const wk=mondayOf(today());return dow(today())>=4?w
 function viewReview(){
   const wk=ui.reviewWeek||defaultReviewWeek(), st=weekStats(wk), r=S.reviews.weeks[wk]||{}, lc=learnedCapacity(addDays(wk,7));
   const next=addDays(wk,7);
-  return `<div class="page review"><div class="pl-h"><h1>Weekly review</h1><div class="seg"><button data-act="rv-nav" data-v="-1" aria-label="Previous week">‹</button><button disabled>${esc(weekLabel(wk))}</button><button data-act="rv-nav" data-v="1" aria-label="Next week">›</button></div></div>
+  return `<div class="page review">${pageHero("Weekly review",/^S\d+/.test(weekLabel(wk))?"Semester week "+weekLabel(wk).split(" ")[0].slice(1):weekLabel(wk).startsWith("Exams")?"Exam period":"","",`<div class="rangenav"><button class="ib" data-act="rv-nav" data-v="-1" aria-label="Previous week">‹</button><span>${esc(weekRangeUS(wk))}</span><button class="ib" data-act="rv-nav" data-v="1" aria-label="Next week">›</button></div>`)}
+    ${pageBanner(`<span class="eyebrow">Planned vs actual</span><span class="focus-num">${h(st.act)} <small>of ${h(st.planned)}</small></span><span class="bsub">${st.sP?`${st.sD} of ${st.sP} sessions done · `:""}${plural(st.tDone,"task")} completed</span>`)}
     <p class="lede">About five minutes. The numbers fill themselves in ${ruleTag}; you only add what they can't know.</p>
     <section class="sec"><div class="sec-h"><h3>Planned vs actual</h3><span class="muted">${h(st.act)} of ${h(st.planned)}${st.planned?` · ${Math.round(st.act/st.planned*100)}%`:""}</span></div>
       ${st.lanes.filter(x=>x.pl||x.a).map(x=>`<div class="kv"><span>${laneDot(x.l.id)}${x.l.name} <small class="muted">${h(x.a)} / ${h(x.pl)} · ${(st.p.modes||{})[x.l.id]||"maintain"}</small></span>${bar(x.a,Math.max(x.pl,x.a),`var(--${x.l.id})`)}</div>`).join("")||`<p class="empty sm">Nothing planned or logged.</p>`}
@@ -170,7 +172,7 @@ function viewAnalytics(){
   const rows=weeks.map(w=>{const st=weekStats(w);return {w,st};}); const mx=Math.max(1,...rows.map(r=>Math.max(r.st.act,r.st.planned)));
   const reasons={};Object.values(S.reviews.weeks).forEach(r=>(r.reasons||[]).forEach(x=>reasons[x]=(reasons[x]||0)+1));
   const e=S.book.entries.slice(-12);
-  return `<div class="page analytics"><h1>Analytics</h1><p class="lede">Only what helps you plan better. Hours come from your time log and completed sessions.</p>
+  return `<div class="page analytics">${pageHero("Analytics","Only what helps you plan better")}
     <section class="sec"><div class="sec-h"><h3>Hours per week</h3><span class="legend-in">${LANES.map(l=>`<span>${laneDot(l.id)}${l.name}</span>`).join("")}</span></div>
       <div class="wbars">${rows.map(r=>`<div class="wb"><div class="wb-col" style="height:140px">${r.st.planned?`<i class="plan-mark" style="bottom:${r.st.planned/mx*100}%" title="planned ${h(r.st.planned)}"></i>`:""}${r.st.lanes.map(x=>x.a?`<span style="height:${x.a/mx*100}%;background:var(--${x.l.id})" title="${x.l.name}: ${h(x.a)}"></span>`:"").join("")}</div><b>${h(r.st.act)}</b><small>${fmt(r.w)}</small></div>`).join("")}</div>
       <p class="muted small">Bars: logged hours. Line: planned budget.</p></section>
@@ -184,7 +186,7 @@ function viewAnalytics(){
 function viewArchive(){
   const fs=FOLD().filter(f=>f.archived), ns=Object.values(N).filter(n=>n.archived), ms=S.materials.items.filter(m=>m.archived), gs=S.goals.items.filter(g=>g.archived);
   const oldDone=S.tasks.items.filter(t=>t.done&&t.doneAt&&daysBetween(t.doneAt,today())>90);
-  return `<div class="page"><h1>Archive</h1><p class="lede">Out of sight, not gone. Restore anything.</p>
+  return `<div class="page">${pageHero("Archive","Out of sight, not gone. Restore anything.")}
     ${sec("Folders",fs.map(f=>`<div class="kv"><span>${esc(f.name)} <small class="muted">${esc(fPathLabel(f.parent)||"top level")}</small></span><span><button class="btn xs" data-act="arc-restore" data-k="folder" data-id="${f.id}">Restore</button></span></div>`).join(""))}
     ${sec("Notes",ns.map(n=>`<div class="kv"><span>${esc(n.title||"Untitled")}</span><span><button class="btn xs" data-act="arc-restore" data-k="note" data-id="${n.id}">Restore</button><button class="btn xs danger" data-act="arc-del" data-k="note" data-id="${n.id}">Delete forever</button></span></div>`).join(""))}
     ${sec("Materials",ms.map(m=>`<div class="kv"><span>${esc(m.title)}</span><span><button class="btn xs" data-act="arc-restore" data-k="mat" data-id="${m.id}">Restore</button><button class="btn xs danger" data-act="arc-del" data-k="mat" data-id="${m.id}">Delete</button></span></div>`).join(""))}
@@ -207,7 +209,7 @@ ACT["arc-purge"]=()=>confirmBox("Delete old completed tasks?","Tasks finished mo
 /* ---------- settings ---------- */
 function viewSettings(){
   const c=S.calendar, tp=templates(), wk=mondayOf(today()), p=getPlan(wk);
-  return `<div class="page settings"><h1>Settings</h1>
+  return `<div class="page settings">${pageHero("Settings","Storage, calendar, capacity and appearance")}
     <section class="sec"><div class="sec-h"><h3>Storage and sync</h3></div>
       <p>${db?`<b>Saved to your Claude account.</b> Changes sync to every device where you open this page signed in. Last saved ${relTime(lastSyncOk)}.`:`<b>Saved on this device only.</b> Open this page inside Claude (claude.ai or the app) to save to your account and sync across devices.`}</p>
       <p class="muted small">Account-synced: everything in Four Lanes (tasks, notes, plans, goals, settings, calendar cache). Device-only: which folders are expanded, the current view, a running timer.</p>

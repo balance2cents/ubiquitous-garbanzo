@@ -51,11 +51,12 @@ function taskDetail(t){
     <div class="grid2">
       <label>Scheduled<input type="date" value="${t.date||""}" data-ch="task-f" data-f="date" data-id="${t.id}"></label>
       <label>Deadline<input type="date" value="${t.due||""}" data-ch="task-f" data-f="due" data-id="${t.id}"></label>
-      <label>Duration (min)<input type="number" min="5" step="5" value="${t.dur||""}" placeholder="45" data-ch="task-f" data-f="dur" data-id="${t.id}"></label>
+      <label>Duration<input class="tm" value="${t.dur?hm(t.dur):""}" placeholder="e.g. 45 or 1h30" data-ch="task-f" data-f="dur" data-id="${t.id}"></label>
       <label>Priority<select data-ch="task-f" data-f="prio" data-id="${t.id}"><option value="">Normal</option><option value="1" ${t.prio===1?"selected":""}>High</option><option value="3" ${t.prio===3?"selected":""}>Low</option></select></label>
       <label>Repeats<select data-ch="task-f" data-f="rec" data-id="${t.id}">${RECUR.map(([v,l])=>`<option value="${v}" ${rec===v?"selected":""}>${l}</option>`).join("")}</select></label>
       <label>After<select data-ch="task-f" data-f="after" data-id="${t.id}"><option value="">No dependency</option>${deps.map(d=>`<option value="${d.id}" ${t.after===d.id?"selected":""}>${esc(d.text.slice(0,50))}</option>`).join("")}</select></label>
-      <label>Folder<select data-ch="task-f" data-f="folder" data-id="${t.id}">${folderOptions(taskFolder(t),{inbox:true})}</select></label>
+      <label>Type<select data-ch="task-f" data-f="folder" data-id="${t.id}">${catOptions(taskFolder(t),{none:"Inbox (unsorted)"})}</select></label>
+      <label>Time<input class="tm" value="${(()=>{const b=t.date&&dayBlocks(t.date).find(x=>x.taskId===t.id);return b?b.start:"";})()}" placeholder="e.g. 9:30 or 2pm" data-ch="task-time" data-id="${t.id}"></label>
       <label>Status<select data-ch="task-f" data-f="status" data-id="${t.id}"><option value="">Open</option><option value="waiting" ${t.status==="waiting"?"selected":""}>Waiting</option></select></label>
     </div>
     <label>Notes<textarea rows="2" data-ch="task-f" data-f="notes" data-id="${t.id}" placeholder="Anything useful">${esc(t.notes||"")}</textarea></label>
@@ -76,11 +77,18 @@ ACT["task-open"]=el=>{ui.openTask=ui.openTask===el.dataset.id?null:el.dataset.id
 CH["task-text"]=el=>{const v=el.value.trim();if(!v){el.value=(tById(el.dataset.id)||{}).text||"";return;}updTask(el.dataset.id,t=>t.text=v);};
 CH["task-f"]=el=>{const f=el.dataset.f;let v=el.value;
   updTask(el.dataset.id,t=>{
-    if(f==="dur")v=v?Math.max(5,Number(v)):null; if(f==="prio")v=v?Number(v):null;
+    if(f==="dur")v=v?Math.max(5,parseDurStr(v)||45):null; if(f==="prio")v=v?Number(v):null;
     if(f==="rec"&&v==="weekly")v="weekly:"+dow(t.date||today());
-    if(f==="folder"){t.folder=v||null;t.lane=v?laneOf(v):t.lane;if(!v){t.project=null;t.course=null;t.lane=null;}return;}
+    if(f==="folder"){v=resolveCat(v);t.folder=v||null;t.lane=v?laneOf(v):t.lane;if(!v){t.project=null;t.course=null;t.lane=null;}return;}
     t[f]=v||null;
   });};
+CH["task-time"]=el=>{const t=tById(el.dataset.id);if(!t)return;const date=t.date||today(),cur=dayBlocks(date).find(x=>x.taskId===t.id);
+  if(!el.value.trim()){if(cur){editDay(date,d=>{d.blocks=(d.blocks||[]).filter(x=>x.id!==cur.id);},{label:"task time"});}return;}
+  const st=parseTimeStr(el.value);if(st==null){toast("Couldn't read that time. Try 9:30, 930 or 2pm.");return;}
+  const dur=cur?blockMin(cur):taskDur(t)||45; batchUndo(["plan","tasks"],"task time");
+  editDay(date,d=>{const bl=d.blocks||(d.blocks=[]);const b=bl.find(x=>x.taskId===t.id);if(b){b.start=minTo(st);b.end=minTo(st+dur);b.gen=false;}else bl.push({id:"b"+uid(),lane:taskLane(t),folder:taskFolder(t),sub:taskFolder(t)?courseIdForFolder(taskFolder(t)):null,taskId:t.id,start:minTo(st),end:minTo(st+dur),label:t.text});},{noUndo:true,render:false});
+  update("tasks",s=>{const x=s.items.find(y=>y.id===t.id);if(x)x.date=date;},{noUndo:true});
+  toastUndo(`Scheduled ${date===today()?"today":fmtLong(date)} at ${minTo(st)}.`);};
 CH["sub-text"]=el=>updTask(el.dataset.id,t=>{const s=(t.sub||[]).find(x=>x.id===el.dataset.s);if(s)s.text=el.value;});
 ACT["sub-toggle"]=el=>updTask(el.dataset.id,t=>{const s=(t.sub||[]).find(x=>x.id===el.dataset.s);if(s)s.done=!s.done;});
 ACT["sub-del"]=el=>updTask(el.dataset.id,t=>{t.sub=(t.sub||[]).filter(x=>x.id!==el.dataset.s);});
@@ -176,16 +184,17 @@ function viewFolder(){
   const nNote=Object.values(N).filter(n=>!n.archived&&ids.has(n.folder)).length, nMat=materialsIn(f.id,true).length;
   const plats=platformsFor(f.id);
   const tabs=[["overview","Overview"],["tasks","Tasks"+(nTask?` <small>${nTask}</small>`:"")],["notes","Notes"+(nNote?` <small>${nNote}</small>`:"")],["materials","Materials"+(nMat?` <small>${nMat}</small>`:"")]];
+  const nOpen=S.tasks.items.filter(t=>!t.done&&!t.someday&&t.kind!=="idea"&&ids.has(taskFolder(t))).length, nextDl=allDeadlines().find(d=>d.folder&&ids.has(d.folder)&&d.date>=today());
   return `<div class="page ws">
     <div class="crumbs">${crumbs(f.id)}</div>
-    <div class="ws-h">
-      <button class="ws-icon" style="color:${fColor(f)}" data-act="menu-inline" data-id="${f.id}" title="Icon and color">${esc(f.icon||(f.parent?"●":"◆"))}</button>
-      <input class="ws-title" value="${esc(f.name)}" data-ch="ws-rename" data-id="${f.id}" aria-label="Folder name">
-      <div class="ws-acts">${plats.map(p=>`<a class="btn sm" href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener" data-act="mat-open" data-id="${p.id}">Open ${esc(p.title)} ↗</a>`).join("")}
-        <button class="ib" data-act="f-pin" data-id="${f.id}" title="${f.pinned?"Unpin":"Pin"}" aria-label="${f.pinned?"Unpin":"Pin"}">${f.pinned?"★":"☆"}</button></div>
-    </div>
+    <header class="hero ws-hero"><div class="ws-h">
+      <button class="ws-icon" style="color:${fColor(f)}" data-act="menu-inline" data-id="${f.id}" title="Icon and color">${f.icon?esc(f.icon):ic("folder")}</button>
+      <input class="ws-title" value="${esc(f.name)}" data-ch="ws-rename" data-id="${f.id}" aria-label="Folder name"></div>
+      <div class="hero-r"><button class="lnk-btn" data-act="f-pin" data-id="${f.id}">${f.pinned?"★ Pinned":"☆ Pin"}</button></div></header>
     ${ui.menu==="inline-"+f.id?`<div class="inline-menu">${folderMenu(f)}</div>`:""}
-    <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${tab===k}" data-act="ws-tab" data-v="${k}">${l}</button>`).join("")}</div>
+    ${pageBanner(`<span class="eyebrow">${esc(fPath(f.id).length>1?fRoot(f.id).name:"Space")}</span>
+      <span class="bsub">${nOpen?plural(nOpen,"open task"):"No open tasks"}${nextDl?` · next: <b>${esc(nextDl.title.length>40?nextDl.title.slice(0,40)+"…":nextDl.title)}</b> ${fmt(nextDl.date)}`:""}</span>
+      <div class="ws-tabs">${tabSeg(tabs,tab,"ws-tab")}${plats.map(p=>`<a class="btn sm plat" href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener" data-act="mat-open" data-id="${p.id}">◎ ${esc(p.title)} ↗</a>`).join("")}</div>`,"ws-banner")}
     <div class="tab-body">${tab==="tasks"?wsTasks(f):tab==="notes"?wsNotes(f):tab==="materials"?wsMaterials(f):wsOverview(f)}</div>
   </div>`;
 }
@@ -512,8 +521,10 @@ function viewInbox(){
   const some=S.tasks.items.filter(t=>t.someday&&!t.done&&t.kind!=="idea");
   const notes=Object.values(N).filter(n=>!n.folder&&!n.archived).sort((a,b)=>b.updated-a.updated);
   const cur=ui.noteId&&N[ui.noteId]&&!N[ui.noteId].folder&&!N[ui.noteId].archived?N[ui.noteId]:null;
-  const fileSel=(kind,id)=>`<select class="sm" data-ch="${kind}" data-id="${id}" aria-label="File into folder"><option value="">File into…</option>${folderOptions(null)}</select>`;
-  return `<div class="page"><h1>Inbox</h1><p class="lede">Everything captured without a clear home. File it, schedule it, park it in Someday, or delete it. Nothing here counts as overdue.</p>
+  const fileSel=(kind,id)=>`<select class="sm" data-ch="${kind}" data-id="${id}" aria-label="File into">${kind==="inbox-file"?catOptions(null,{none:"File into…"}):`<option value="">File into…</option>${folderOptions(null)}`}</select>`;
+  return `<div class="page inbox">${pageHero("Inbox",items.length?plural(items.length,"thing")+" to sort":"All sorted")}
+    ${pageBanner(`<span class="eyebrow">Capture</span><span class="bsub">File it, schedule it, park it in Someday, or delete it. Nothing here counts as overdue.</span>`)}
+    <div class="addbar">${ic("plus")}<input placeholder="Add a task, note or idea…" data-enter="inbox-add" data-fk="inbox-add">${ic("ret","muted")}</div>
     ${sec("Unsorted",items.map(t=>`<div class="inbox-row">${taskRow(t,{folder:false})}<div class="ir-acts">${taskFolder(t)?`<button class="btn sm" data-act="inbox-keep" data-id="${t.id}" title="Keep it in ${esc(fLabel(taskFolder(t)))} and clear it from the Inbox">✓ Sorted</button>`:""}${fileSel("inbox-file",t.id)}<button class="btn sm" data-act="task-someday" data-id="${t.id}">Someday</button></div></div>`).join(""),{always:true,empty:"Inbox zero. Capture anything with ⌘/Ctrl+Enter."})}
     ${notes.length?sec("Loose notes",notes.map(n=>`<div class="inbox-row"><button class="li" data-act="open-note" data-id="${n.id}"><span>${esc(n.title||"Untitled")}</span><small>${relTime(n.updated)}</small></button>${fileSel("note-move",n.id)}</div>`).join("")):""}
     ${cur?`<section class="sec neditor solo">${noteEditor(cur)}</section>`:""}
@@ -522,7 +533,8 @@ function viewInbox(){
   </div>`;
 }
 ACT["inbox-keep"]=el=>updTask(el.dataset.id,t=>{t.inbox=false;},"sorted");
-CH["inbox-file"]=el=>{if(!el.value)return;updTask(el.dataset.id,t=>{t.folder=el.value;t.lane=laneOf(el.value);t.inbox=false;},"file task");toastUndo("Filed in "+fLabel(el.value)+".");};
+KEY["inbox-add"]=el=>{const v=el.value.trim();if(v)saveCapture(v,null);};
+CH["inbox-file"]=el=>{if(!el.value)return;const fid=resolveCat(el.value);updTask(el.dataset.id,t=>{t.folder=fid;t.lane=laneOf(fid);t.inbox=false;},"file task");toastUndo("Filed in "+fLabel(fid)+".");};
 
 /* ---------- shared deadline row ---------- */
 function dlRow(d,o){

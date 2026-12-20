@@ -51,10 +51,14 @@ ACT["wb-spread"]=()=>{
 
 function blkUpd(date,id,fn,label,opts){return editDay(date,d=>{const b=(d.blocks||[]).find(x=>x.id===id);if(b)fn(b,d);},Object.assign({label:label||"session",coalesce:true},opts||{}));}
 ACT["blk-edit"]=el=>{ui.openTask=ui.openTask==="b-"+el.dataset.id?null:"b-"+el.dataset.id;render();};
-CH["blk-f"]=el=>{const f=el.dataset.f;blkUpd(el.dataset.d,el.dataset.id,b=>{
-  if(f==="start"){const dur=blockMin(b);b.start=el.value;b.end=minTo(toMin(el.value)+dur);}
-  else if(f==="end"){if(toMin(el.value)>toMin(b.start))b.end=el.value;}
-  else if(f==="folder"){b.folder=el.value;b.lane=laneOf(el.value)||b.lane;b.sub=courseIdForFolder(el.value);}
+CH["blk-f"]=el=>{const f=el.dataset.f;
+  if(f==="start"&&parseTimeStr(el.value)==null){toast("Couldn't read that time. Try 9:30, 930 or 2pm.");return render();}
+  if(f==="dur"&&!parseDurStr(el.value)){toast("Couldn't read that length. Try 90, 45m or 1h30.");return render();}
+  const fid=f==="folder"?resolveCat(el.value):null;
+  blkUpd(el.dataset.d,el.dataset.id,b=>{
+  if(f==="start"){const dur=blockMin(b),st=parseTimeStr(el.value);b.start=minTo(st);b.end=minTo(st+dur);}
+  else if(f==="dur"){b.end=minTo(toMin(b.start)+Math.max(5,parseDurStr(el.value)));}
+  else if(f==="folder"){b.folder=fid;b.lane=laneOf(fid)||b.lane;b.sub=courseIdForFolder(fid);}
   else b[f]=el.value;b.gen=false;});};
 CH["blk-lock"]=el=>blkUpd(el.dataset.d,el.dataset.id,b=>{b.locked=el.checked;b.gen=false;},"lock");
 CH["blk-move"]=el=>{const to=el.value;if(!to||to===el.dataset.d)return;moveBlock(el.dataset.d,el.dataset.id,to,null);};
@@ -109,11 +113,11 @@ ACT["hw-pri"]=el=>{const x=allHomework().find(y=>y.key===el.dataset.k&&y.c.id===
   // homework stays in the course list; today's priority links to it
   const f=folderByRef("course",x.c.id);addTask({text:x.i.text,folder:f&&f.id,date:today(),pin:today(),hw:{key:x.key,cid:x.c.id,iid:x.i.id}});};
 CH["daytype"]=el=>update("prefs",p=>{p.dayTypes=p.dayTypes||{};if(el.value===dayTypeAuto(el.dataset.d))delete p.dayTypes[el.dataset.d];else p.dayTypes[el.dataset.d]=el.value;},{label:"day type"});
-CH["day-focus"]=el=>setFocus(el.dataset.d,el.value||null);
+CH["day-focus"]=el=>setFocus(el.dataset.d,resolveCat(el.value)||null);
 CH["day-preset"]=el=>editDay(el.dataset.d,d=>d.preset=el.value,{label:"day style"});
-CH["day-cap"]=el=>{const v=Number(el.value), d=el.dataset.d; // pick the day type whose template matches, else store an override template
-  const tp=templates(); const k=Object.keys(tp).find(x=>tp[x]===v);
-  update("prefs",p=>{p.dayTypes=p.dayTypes||{};p.dayTypes[d]=k||"custom";if(!k){p.templates=p.templates||{};p.customCap=p.customCap||{};p.customCap[d]=v;}},{label:"time available"});};
+function dayCapSet(el){const v=parseDurStr(el.value), d=el.dataset.d; if(v==null){toast("Couldn't read that. Try 3h, 90 or 1h30.");el.value=hm(capacityMin(d));return;}
+  update("prefs",p=>{p.dayTypes=p.dayTypes||{};p.dayTypes[d]="custom";p.customCap=p.customCap||{};p.customCap[d]=Math.min(16*60,v);},{label:"time available"});}
+CH["day-cap"]=dayCapSet; KEY["day-cap"]=el=>el.blur();
 ACT["use-sug"]=el=>setFocus(el.dataset.d||today(),el.dataset.id);
 ACT["day-nav"]=el=>{const v=el.dataset.v,cur=ui.dayView||today();ui.dayView=v==="0"?null:v==="1"?addDays(today(),1):v==="next"?addDays(cur,1):addDays(cur,-1);if(ui.dayView===today())ui.dayView=null;ui.replanOpen=false;render();};
 CH["day-pick"]=el=>{if(!el.value)return;ui.dayView=el.value===today()?null:el.value;render();};
@@ -129,8 +133,8 @@ function replanPanel(date){
     <button class="fchip" data-act="rp" data-v="lighter">I need a lighter day</button>
     <button class="fchip" data-act="rp" data-v="tomorrow">Move the rest to tomorrow</button></div>
     <div class="inline-form"><label>Less time: only<select id="rp-less">${[30,45,60,90,120,180].map(m=>`<option value="${m}">${hm(m)}</option>`).join("")}</select> left</label></div>
-    <div class="inline-form"><label>Change focus<select id="rp-focus"><option value="">Keep</option>${folderOptions(null)}</select></label><button class="btn sm" data-act="rp" data-v="focus">Apply</button></div>
-    <div class="inline-form"><label>Appointment came up<input type="time" id="rp-as" value="${minTo(Math.ceil(nowMin()/30)*30)}"> to <input type="time" id="rp-ae" value="${minTo(Math.ceil(nowMin()/30)*30+60)}"></label><input id="rp-at" placeholder="What" class="sm"><button class="btn sm" data-act="rp" data-v="appt">Add and replan</button></div>
+    <div class="inline-form"><label>Change focus<select id="rp-focus">${catOptions(null,{none:"Keep"})}</select></label><button class="btn sm" data-act="rp" data-v="focus">Apply</button></div>
+    <div class="inline-form"><label>Appointment came up<input class="tm" id="rp-as" placeholder="e.g. 3pm" value="${minTo(Math.ceil(nowMin()/30)*30)}"> to <input class="tm" id="rp-ae" placeholder="e.g. 4pm" value="${minTo(Math.ceil(nowMin()/30)*30+60)}"></label><input id="rp-at" placeholder="What" class="sm"><button class="btn sm" data-act="rp" data-v="appt">Add and replan</button></div>
     <p class="muted small">Replanning keeps finished and locked sessions, never touches calendar events, and never piles everything onto tomorrow: what doesn't fit goes back to this week's list.</p></div>`;
 }
 ACT["replan-open"]=()=>{ui.replanOpen=!ui.replanOpen;render();};
@@ -139,8 +143,8 @@ ACT["rp"]=el=>{const v=el.dataset.v,d=today();let r;
   else if(v==="less")r=replanDay(d,{lessMin:Number(document.getElementById("rp-less").value)});
   else if(v==="lighter")r=replanDay(d,{lighter:true});
   else if(v==="tomorrow")r=replanDay(d,{toTomorrow:true});
-  else if(v==="focus"){const f=document.getElementById("rp-focus").value;if(!f){toast("Pick a folder.");return;}r=replanDay(d,{focus:f});}
-  else if(v==="appt"){const s=document.getElementById("rp-as").value,e=document.getElementById("rp-ae").value;if(!s||!e||toMin(e)<=toMin(s)){toast("Check the times.");return;}r=replanDay(d,{appt:{start:s,end:e,title:document.getElementById("rp-at").value.trim()}});}
+  else if(v==="focus"){const f=resolveCat(document.getElementById("rp-focus").value);if(!f){toast("Pick a focus.");return;}r=replanDay(d,{focus:f});}
+  else if(v==="appt"){const sM=parseTimeStr(document.getElementById("rp-as").value),eM=parseTimeStr(document.getElementById("rp-ae").value);if(sM==null||eM==null||eM<=sM){toast("Check the times, e.g. 3pm to 4:30pm.");return;}const s=minTo(sM),e=minTo(eM);r=replanDay(d,{appt:{start:s,end:e,title:document.getElementById("rp-at").value.trim()}});}
   ui.replanOpen=false; render(); toast(r&&r.msg?r.msg:"Replanned.",{act:"undo",label:"Undo"});
 };
 
@@ -173,7 +177,7 @@ function plannerGrid(days){
     const nowL=d===today()?`<div class="now" style="top:${y(nowMin())}px"></div>`:"";
     return `<div class="pcol ${d===today()?"is-today":""}">
       <div class="ph"><button class="phd" data-act="pl-day" data-d="${d}"><b>${DOW[dow(d)]}</b> ${parseD(d).getDate()}</button>
-        <select class="ftag" data-ch="day-focus" data-d="${d}" aria-label="Focus for ${fmtLong(d)}" style="--c:${ff?fColor(ff):"var(--faint)"}"><option value="">+ focus</option>${folderOptions(ff)}</select>
+        <select class="ftag" data-ch="day-focus" data-d="${d}" aria-label="Focus for ${fmtLong(d)}" style="--c:${ff?fColor(ff):"var(--faint)"}">${catOptions(ff,{none:"+ focus"})}</select>
         <span class="cap ${pl>cap*1.1&&cap?"over":""}" title="${DAYTYPES[dt]||"Custom"}">${hm(pl)} / ${hm(cap)}</span></div>
       <div class="pad">${top}</div>
       <div class="pbody" data-day="${d}" style="height:${H}px">${items.join("")}${nowL}</div></div>`;
@@ -184,9 +188,9 @@ function plannerGrid(days){
 ACT["pl-day"]=el=>{ui.plannerView="day";ui.plannerDate=el.dataset.d;saveUi();render();};
 function slotPopover(){const s=ui.slotNew;return `<div class="pop" style="left:${s.x}px;top:${s.y}px"><b>${fmtLong(s.date)} ${minTo(s.start)}</b>
   <input placeholder="What? (e.g. Accounting practice 90m)" data-enter="slot-save" data-fk="slot-new" id="slot-t">
-  <select id="slot-f"><option value="">Folder: guess from text</option>${folderOptions(s.folder||focusFolderOf(s.date))}</select>
+  <input class="tm" id="slot-time" value="${minTo(s.start)}" aria-label="Start time"><select id="slot-f">${catOptions(s.folder||focusFolderOf(s.date),{none:"Type: guess from text"})}</select>
   <div class="row-btns"><button class="btn sm primary" data-act="slot-save">Add</button><button class="btn sm" data-act="slot-cancel">Cancel</button></div></div>`;}
-function slotSave(){const s=ui.slotNew;if(!s)return;const raw=(document.getElementById("slot-t")||{}).value||"";const fid=(document.getElementById("slot-f")||{}).value||null;
+function slotSave(){const s=ui.slotNew;if(!s)return;const raw=(document.getElementById("slot-t")||{}).value||"";const fid=resolveCat((document.getElementById("slot-f")||{}).value||null); const stT=parseTimeStr((document.getElementById("slot-time")||{}).value); if(stT!=null)s.start=stT;
   const p=parseCapture(raw.trim()||(fid?fLabel(fid):"Session")); const dur=p.dur||60; const fid2=fid||p.folder||null;
   editDay(s.date,d=>{(d.blocks||(d.blocks=[])).push({id:"b"+uid(),lane:(fid2&&laneOf(fid2))||"other",folder:fid2,sub:fid2?courseIdForFolder(fid2):null,start:minTo(s.start),end:minTo(s.start+dur),label:raw.trim()?p.text:""});},{label:"new session"});
   ui.slotNew=null; render();}

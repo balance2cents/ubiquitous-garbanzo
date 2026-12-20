@@ -255,6 +255,57 @@ function fColor(f){f=typeof f==="string"?fById(f):f;if(!f)return "var(--faint)";
 function fIcon(f){if(f.icon)return f.icon;if(!f.parent)return "◆";const k=kids(f.id).length;return k?"▸":"●";}
 function fLabel(id){const f=fById(id);return f?f.name:"Inbox";}
 function fPathLabel(id){return fPath(id).map(f=>f.name).join(" / ");}
+/* ---------- activity categories: a short list instead of every folder ---------- */
+function findNamed(name,parentId){return FOLD().find(f=>!f.archived&&f.name.toLowerCase()===name.toLowerCase()&&(!parentId||fRoot(f.id)&&fRoot(f.id).id===parentId));}
+function catList(){
+  const sem=currentSem(), subs=sem?kids(sem.id).filter(f=>f.kind==="course"):[];
+  const uni=rootForLane("school"), work=rootForLane("work"), learn=rootForLane("german"), cre=rootForLane("book"), pers=rootForLane("other");
+  const germ=folderByRef("german","german"), well=findNamed("Wellness"), res=findNamed("Research library")||findNamed("Research");
+  const out=[];
+  if(sem||uni)out.push({id:(sem||uni).id,label:"School (general)",group:"School"});
+  subs.forEach(f=>out.push({id:f.id,label:f.name,group:"School"}));
+  if(germ)out.push({id:germ.id,label:"German",group:"Life"});
+  if(cre)out.push({id:cre.id,label:"Creative",group:"Life"});
+  out.push({id:well?well.id:"__wellness",label:"Wellness",group:"Life"});
+  if(work)out.push({id:work.id,label:"Work",group:"Life"});
+  out.push({id:res?res.id:"__research",label:"Research",group:"Life"});
+  if(pers)out.push({id:pers.id,label:"Other",group:"Life"});
+  return out;
+}
+function catOf(fid){if(!fid)return null;const cats=catList();const direct=cats.find(c=>c.id===fid);if(direct)return direct;
+  const path=fPath(fid).map(f=>f.id).reverse();for(const id of path){const c=cats.find(x=>x.id===id);if(c)return c;}return null;}
+function catOptions(sel,opts){
+  opts=opts||{}; const cats=catList(), hit=sel&&cats.some(c=>c.id===sel);
+  let out=opts.none!=null?`<option value="">${esc(opts.none)}</option>`:"";
+  if(sel&&!hit&&fById(sel))out+=`<option value="${sel}" selected>${esc(fLabel(sel))}</option>`;
+  ["School","Life"].forEach(g=>{out+=`<optgroup label="${g==="School"?"School":"Everything else"}">${cats.filter(c=>c.group===g).map(c=>`<option value="${c.id}" ${sel===c.id?"selected":""}>${esc(c.label)}</option>`).join("")}</optgroup>`;});
+  return out;
+}
+// Turns a category value into a folder id, creating Wellness / Research the first time they're used
+function resolveCat(v){
+  if(v==="__wellness"||v==="__research"){
+    const name=v==="__wellness"?"Wellness":"Research", parent=v==="__wellness"?rootForLane("other"):rootForLane("german");
+    const ex=findNamed(name); if(ex)return ex.id;
+    const id="f"+uid(); update("spaces",s=>s.folders.push({id,name,parent:parent?parent.id:null,order:Date.now()}),{noUndo:true,render:false}); return id;
+  }
+  return v||null;
+}
+/* free-typed times and durations: "9", "930", "9:30", "9.30", "14h", "2pm", "2:15 pm" */
+function parseTimeStr(s){
+  s=String(s||"").trim().toLowerCase().replace(/\s+/g,""); if(!s)return null;
+  let m=s.match(/^(\d{1,2})(?:[:.h](\d{2})?)?(am|pm)?$/)||s.match(/^(\d{1,2})(\d{2})(am|pm)?$/);
+  if(!m)return null; let H=Number(m[1]), M=Number(m[2]||0);
+  if(m[3]==="pm"&&H<12)H+=12; if(m[3]==="am"&&H===12)H=0;
+  if(H>23||M>59)return null; return H*60+M;
+}
+// "90", "45m", "1h", "1.5h", "1h30", "4h 30m", "2:15"
+function parseDurStr(s){
+  s=String(s||"").trim().toLowerCase().replace(/,/g,"."); if(!s)return null;
+  let m=s.match(/^(\d+(?:\.\d+)?)$/); if(m)return Math.round(Number(m[1])<=12&&s.includes(".")?Number(m[1])*60:Number(m[1]));
+  m=s.match(/^(\d+):(\d{2})$/); if(m)return Number(m[1])*60+Number(m[2]);
+  m=s.match(/^(?:(\d+(?:\.\d+)?)\s*h(?:ours?|rs?)?)?\s*(?:(\d+)\s*(?:m|min|mins|minutes?)?)?$/); if(m&&(m[1]||m[2]))return Math.round((Number(m[1]||0))*60+Number(m[2]||0));
+  return null;
+}
 // Folders grouped by space, no indentation in the visible label (for big focus selects)
 function folderOptionsGrouped(sel){
   return kids(null).map(r=>`<optgroup label="${esc(r.name)}"><option value="${r.id}" ${sel===r.id?"selected":""}>${esc(r.name)} (any)</option>${subtree(r.id).slice(1).map(fById).filter(f=>f&&!f.archived&&!fPath(f.id).some(x=>x.archived)).map(f=>`<option value="${f.id}" ${sel===f.id?"selected":""}>${esc(f.name)}</option>`).join("")}</optgroup>`).join("");

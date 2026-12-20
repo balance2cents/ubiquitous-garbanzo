@@ -110,12 +110,12 @@ function viewToday(){
     ${tm&&isT?`<section class="timer"><span class="pulse"></span><div class="task-main"><b>${esc(tm.label)}</b><span class="muted" id="timer-el">${timerText()}</span></div><button class="btn sm primary" data-act="timer-stop">Stop and log</button><button class="ib" data-act="timer-cancel" aria-label="Discard timer">×</button></section>`:""}
     <section class="banner">${alpsArt()}<div class="banner-in">
       <span class="eyebrow">Day focus</span>
-      <label class="focus-big"><select data-ch="day-focus" data-d="${t}" aria-label="Day focus"><option value="">Choose a focus</option>${folderOptionsGrouped(focusF)}</select>${ic("chev")}</label>
+      <label class="focus-big"><select data-ch="day-focus" data-d="${t}" aria-label="Day focus">${catOptions(focusF,{none:"Choose a focus"})}</select>${ic("chev")}</label>
       <span class="bsub">${hm(planned)} planned · ${hm(cap)} available · <select class="inline" data-ch="daytype" data-d="${t}" aria-label="Day type">${Object.entries(DAYTYPES).map(([k,l])=>`<option value="${k}" ${dt===k?"selected":""}>${l}${!(S.prefs.dayTypes||{})[t]&&dt===k?" (detected)":""}</option>`).join("")}</select></span>
     </div></section>
     <div class="ctl-row">
       <label>Style<select class="sm" data-ch="day-preset" data-d="${t}">${PRESETS.map(([k,l])=>`<option value="${k}" ${(dp.preset||"focus")===k?"selected":""}>${l}</option>`).join("")}</select></label>
-      <label>Time<select class="sm" data-ch="day-cap" data-d="${t}">${caps.map(m=>`<option value="${m}" ${Math.abs(cap-m)<8?"selected":""}>${m?hm(m):"None"}</option>`).join("")}${!caps.some(m=>Math.abs(cap-m)<8)?`<option selected value="${cap}">${hm(cap)}</option>`:""}</select></label>
+      <label>Time available<input class="tm" value="${hm(cap)}" placeholder="e.g. 3h or 90" data-ch="day-cap" data-enter="day-cap" data-d="${t}" aria-label="Focus time available"></label>
       <button class="btn sm primary" data-act="gen-plan" data-d="${t}">${isT?"Generate plan":rel===1?"Plan tomorrow":"Plan "+fmtLong(t)}</button>
       ${sug?`<span class="sug">Suggested: <b>${esc(fLabel(sug.folder))}</b> <span class="muted">· ${esc(sug.why)}</span> <button class="btn xs" data-act="use-sug" data-id="${sug.folder}" data-d="${t}">Use</button></span>`:""}
     </div>
@@ -126,7 +126,7 @@ function viewToday(){
       <div class="col-main">
         <div class="h2row"><h2>Your schedule</h2><span class="muted">${blocks.length?`${nDone} of ${blocks.length}`:""}</span></div>
         <div class="sched">${sched||`<p class="empty">${focusF?"Nothing scheduled yet. Press "+(isT?"Generate plan":"Plan")+" to fill the day.":"Pick a day focus above, then generate a plan."}</p>`}</div>
-        ${ui.addSess===t?`<div class="inline-form addsess"><input type="time" id="as-t" value="${(()=>{const s=findSlot(t,60);return s?minTo(s.s):"09:00";})()}"><input id="as-x" placeholder="What? e.g. Journal entries 60m" data-enter="as-save" data-d="${t}" data-fk="as-x"><button class="btn sm primary" data-act="as-save" data-d="${t}">Add</button><button class="btn sm" data-act="as-cancel">Cancel</button></div>`
+        ${ui.addSess===t?`<div class="inline-form addsess"><input id="as-t" class="tm" placeholder="Time" value="${(()=>{const s=findSlot(t,60);return s?minTo(s.s):"9:00";})()}" data-enter="as-save" data-d="${t}" aria-label="Start time, e.g. 9:30 or 2pm"><input id="as-x" placeholder="What? e.g. Journal entries 60m" data-enter="as-save" data-d="${t}" data-fk="as-x"><select id="as-c" class="sm" aria-label="Type">${catOptions(null,{none:"Type: guess"})}</select><button class="btn sm primary" data-act="as-save" data-d="${t}">Add</button><button class="btn sm" data-act="as-cancel">Cancel</button></div>`
           :`<button class="add-sess" data-act="as-open" data-d="${t}">${ic("plus")} Add session</button>`}
       </div>
       <div class="col-side">
@@ -158,7 +158,8 @@ ACT["as-open"]=el=>{ui.addSess=el.dataset.d;render();setTimeout(()=>{const x=doc
 ACT["as-cancel"]=()=>{ui.addSess=null;render();};
 function asSave(el){const d=el.dataset.d,tv=(document.getElementById("as-t")||{}).value,raw=((document.getElementById("as-x")||{}).value||"").trim();
   if(!raw||!tv){toast("Add a time and what it's for.");return;}
-  const p=parseCapture(raw),dur=p.dur||60,s=toMin(tv),f=p.folder||focusFolderOf(d);
+  const s=parseTimeStr(tv); if(s==null){toast("Couldn't read that time. Try 9:30, 930 or 2pm.");return;}
+  const p=parseCapture(raw),dur=p.dur||60,cv=(document.getElementById("as-c")||{}).value,f=cv?resolveCat(cv):(p.folder||focusFolderOf(d));
   editDay(d,x=>{(x.blocks||(x.blocks=[])).push({id:"b"+uid(),lane:(f&&laneOf(f))||"other",folder:f,sub:f?courseIdForFolder(f):null,start:minTo(s),end:minTo(s+dur),label:p.text});},{label:"new session"});
   ui.addSess=null;render();}
 KEY["as-save"]=asSave; ACT["as-save"]=asSave;
@@ -177,9 +178,9 @@ function schedBlock(b,date,isNext){
       <button class="ib" data-act="blk-edit" data-id="${b.id}" aria-label="Edit session">⋯</button></div>
     ${editing?`<div class="task-detail"><div class="grid2">
       <label>Title<input value="${esc(b.label||"")}" placeholder="${esc(blockTitle(b))}" data-ch="blk-f" data-f="label" data-d="${date}" data-id="${b.id}"></label>
-      <label>Folder<select data-ch="blk-f" data-f="folder" data-d="${date}" data-id="${b.id}">${folderOptions(f)}</select></label>
-      <label>Start<input type="time" value="${b.start}" data-ch="blk-f" data-f="start" data-d="${date}" data-id="${b.id}"></label>
-      <label>End<input type="time" value="${b.end}" data-ch="blk-f" data-f="end" data-d="${date}" data-id="${b.id}"></label>
+      <label>Type<select data-ch="blk-f" data-f="folder" data-d="${date}" data-id="${b.id}">${catOptions(f)}</select></label>
+      <label>Start<input inputmode="numeric" value="${b.start}" placeholder="e.g. 9:30 or 2pm" data-ch="blk-f" data-f="start" data-d="${date}" data-id="${b.id}"></label>
+      <label>Length<input value="${hm(blockMin(b))}" placeholder="e.g. 90 or 1h30" data-ch="blk-f" data-f="dur" data-d="${date}" data-id="${b.id}"></label>
       <label>Move to day<input type="date" value="${date}" data-ch="blk-move" data-d="${date}" data-id="${b.id}"></label>
       <label class="chk-l"><input type="checkbox" ${b.locked?"checked":""} data-ch="blk-lock" data-d="${date}" data-id="${b.id}"> Locked (never moved by replanning)</label></div>
       <div class="row-btns"><button class="btn sm danger" data-act="blk-del" data-d="${date}" data-id="${b.id}">Remove session</button></div></div>`:""}
@@ -220,7 +221,7 @@ function weekList(wk){
     const label=hol&&!ff?`<span class="wl-fixed">${ic("lock")} ${esc(hol.title)}</span>`:dt==="rest"&&!ff?`<span class="wl-fixed"><span class="pdot" style="background:var(--faint)"></span> Rest day</span>`:"";
     return `<div class="wl-row ${isSel?"sel":""} ${d===today()?"is-today":""}">
       <button class="wl-day" data-act="swap-sel" data-d="${d}" aria-pressed="${isSel}" ${d<today()?"disabled title=\"Past days can't be swapped\"":"title=\"Select to swap focus with another day\""}><b>${DOW[i]} ${parseD(d).getDate()}</b>${d===today()?`<small>today</small>`:""}</button>
-      <div class="wl-focus">${label}<span class="wl-sel ${label?"under":""}"><span class="pdot" style="background:${ff?fColor(ff):"var(--line2)"}"></span><select data-ch="day-focus" data-d="${d}" aria-label="Focus for ${fmtLong(d)}"><option value="">${label?"Add a focus":"No focus"}</option>${folderOptionsGrouped(ff)}</select>${ic("chev")}</span>
+      <div class="wl-focus">${label}<span class="wl-sel ${label?"under":""}"><span class="pdot" style="background:${ff?fColor(ff):"var(--line2)"}"></span><select data-ch="day-focus" data-d="${d}" aria-label="Focus for ${fmtLong(d)}">${catOptions(ff,{none:label?"Add a focus":"No focus"})}</select>${ic("chev")}</span>
         ${dls.length?`<small class="wl-dl">⚑ ${dls.map(x=>esc(x.title)).join(" · ")}</small>`:""}</div>
       <button class="wl-pl ${pl>cap*1.1&&cap?"over":""}" data-act="wl-open" data-d="${d}" title="Open this day">${off?"Off":pl?hm(pl):`<span class="muted">${hm(cap)} free</span>`}</button>
     </div>`;}).join("");
@@ -263,3 +264,8 @@ ACT["swap-apply"]=()=>{
   update("tasks",s=>{toB.forEach(x=>{const t=x.taskId&&s.items.find(y=>y.id===x.taskId);if(t)t.date=b;});toA.forEach(x=>{const t=x.taskId&&s.items.find(y=>y.id===x.taskId);if(t)t.date=a;});},{noUndo:true,render:false});
   ui.swapSel=[];render();toastUndo(`Swapped ${fmtLong(a)} and ${fmtLong(b)}.`);
 };
+
+/* ---------- shared page chrome for every page ---------- */
+const pageHero=(title,sub,right,extra)=>`<header class="hero"><div><h1 class="big">${title}</h1>${sub?`<p class="sub">${sub}</p>`:""}${extra||""}</div>${right?`<div class="hero-r">${right}</div>`:""}</header>`;
+const pageBanner=(inner,cls)=>`<section class="banner slim ${cls||""}">${alpsArt()}<div class="banner-in">${inner}</div></section>`;
+const tabSeg=(items,val,act)=>`<div class="seg big">${items.map(([k,l])=>`<button data-act="${act}" data-v="${k}" aria-pressed="${val===k}">${l}</button>`).join("")}</div>`;

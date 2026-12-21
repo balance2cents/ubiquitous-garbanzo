@@ -72,7 +72,8 @@ function moveBlock(from,id,to,start){
   render();
 }
 ACT["blk-del"]=el=>{const b=dayBlocks(el.dataset.d).find(x=>x.id===el.dataset.id);
-  batchUndo(["plan","tasks"],"remove session");
+  batchUndo(["plan","tasks","prep"],"remove session");
+  if(b)prepMark(b.prepId,{applied:null});
   editDay(el.dataset.d,d=>{d.blocks=(d.blocks||[]).filter(x=>x.id!==el.dataset.id);},{noUndo:true,render:false});
   if(b&&b.taskId)update("tasks",s=>{const t=s.items.find(x=>x.id===b.taskId);if(t&&t.date===el.dataset.d)t.date=null;},{noUndo:true,render:false});
   ui.openTask=null;render();toastUndo("Session removed. The task stays open.");};
@@ -81,7 +82,8 @@ function fmtSec(sec){sec=Math.round(sec);const H=Math.floor(sec/3600),M=Math.flo
 function blkComplete(date,id,minutes,opts){
   const b=dayBlocks(date).find(x=>x.id===id); if(!b)return;
   const prev=b.logged||0, m=minutes!=null?minutes:Math.max(0,blockMin(b)-prev), total=prev+m;
-  batchUndo(["plan","log","tasks","school"],"complete session");
+  batchUndo(["plan","log","tasks","school","prep"],"complete session");
+  prepMark(b.prepId,{done:true});
   editDay(date,d=>{const x=(d.blocks||[]).find(y=>y.id===id);if(x){x.done=true;x.actual=total;if(opts&&opts.exact)x.actualSec=Math.round(total*60);else delete x.actualSec;}},{noUndo:true,render:false});
   update("log",s=>{const day=s.days[date]||(s.days[date]={});day[b.lane||"other"]=Math.round(((day[b.lane||"other"]||0)+m/60)*10000)/10000;},{noUndo:true,render:false});
   if(b.taskId)update("tasks",s=>{const t=s.items.find(x=>x.id===b.taskId);if(t&&!t.done){t.done=true;t.doneAt=today();if(t.rec){const nd=nextRecurDate(t.rec,t.date||today());if(nd)s.items.push(Object.assign(clone(t),{id:"t"+uid(),done:false,doneAt:null,date:nd,pin:null}));t.rec=null;}}},{noUndo:true,render:false});
@@ -90,7 +92,8 @@ function blkComplete(date,id,minutes,opts){
 }
 ACT["blk-done"]=el=>blkComplete(el.dataset.d,el.dataset.id);
 ACT["blk-undone"]=el=>{const b=dayBlocks(el.dataset.d).find(x=>x.id===el.dataset.id);if(!b)return;
-  batchUndo(["plan","log","tasks"],"reopen session");
+  batchUndo(["plan","log","tasks","prep"],"reopen session");
+  prepMark(b.prepId,{done:false});
   editDay(el.dataset.d,d=>{const x=(d.blocks||[]).find(y=>y.id===b.id);if(x){x.done=false;x.logged=0;}},{noUndo:true,render:false});
   update("log",s=>{const day=s.days[el.dataset.d];if(day)day[b.lane||"other"]=Math.max(0,Math.round(((day[b.lane||"other"]||0)-(b.actual||blockMin(b))/60)*10000)/10000);},{noUndo:true,render:false});
   if(b.taskId)update("tasks",s=>{const t=s.items.find(x=>x.id===b.taskId);if(t){t.done=false;t.doneAt=null;}},{noUndo:true});};

@@ -207,6 +207,7 @@ function wsOverview(f){
   const lane=laneOf(f.id);
   if(!f.parent&&lane)parts.push(widgetLane(f,lane));
   if(f.kind==="semester")parts.push(widgetSemester(f));
+  if(f.kind==="semester"||f.kind==="course")parts.push(prepWidget(new Set(subtree(f.id))));
   if(f.kind==="course")parts.push(widgetCourse(f));
   if(f.kind==="project")parts.push(widgetProject(f));
   if(f.kind==="german")parts.push(widgetGerman(f));

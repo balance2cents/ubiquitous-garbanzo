@@ -657,6 +657,32 @@ h4{font:600 .8rem var(--sans);letter-spacing:.12em;text-transform:uppercase;colo
 .srow.fresh{animation:fresh 2.4s ease-out}
 @keyframes fresh{0%,40%{background:color-mix(in srgb,var(--ok) 16%,transparent)}100%{background:transparent}}
 .addsess-form{margin:12px 0}
+
+/* exam prep */
+.pq{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px;background:var(--card)}
+.pq.off{opacity:.6}
+.pq-h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+.pq-h b{font:500 1.3rem var(--serif)}
+.pq-b{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.pq-l{font-size:.85rem;color:var(--muted)}
+.pq .seg button[aria-pressed=true]{background:var(--accent-bg);color:var(--accent-ink)}
+.pq-time{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px}
+.avail{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.av{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 8px;gap:2px}
+.av.zero{opacity:.55}
+.av input{border:0;padding:2px 0;background:transparent;font-size:1rem;color:var(--ink)}
+.pd{border-bottom:1px solid var(--line);padding:12px 0}
+.pd.is-today .pd-h b{color:var(--accent)}
+.pd-h{display:flex;gap:12px;align-items:baseline;margin-bottom:6px}
+.pd-h b{font-size:1.05rem}
+.pi{display:flex;gap:10px;align-items:center;padding:4px 0}
+.pi-t{flex:1;min-width:0}
+.pi-d{width:84px;flex:none}
+.pi.done .pi-t{text-decoration:line-through;color:var(--muted)}
+.prep-card{border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));background:color-mix(in srgb,var(--accent) 5%,var(--card));border-radius:12px;padding:14px 16px;margin-bottom:22px}
+.prep-card.cta{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.prep-card.cta div{display:flex;flex-direction:column;gap:2px}
+.pc-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
 </style>
 <aside id="side" aria-label="Navigation"></aside>
 <div id="scrim" data-act="side-close" hidden></div>
@@ -684,4 +710,5 @@ h4{font:600 .8rem var(--sans);letter-spacing:.12em;text-transform:uppercase;colo
 <script src="views2.js"></script>
 <script src="views3.js"></script>
 <script src="views4.js"></script>
+<script src="views5.js"></script>
 <script src="main.js"></script>

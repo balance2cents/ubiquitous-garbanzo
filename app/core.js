@@ -45,6 +45,7 @@ const DEFAULTS={
   spaces:{folders:[]},
   materials:{items:[]},
   goals:{items:[]},
+  prep:{inputs:null,days:{},created:null,source:"",advice:""},
   calendar:{calendars:[],events:{},lastSync:null,lastError:null,history:[],mode:"assisted",autoRefresh:true},
   prefs:{season:"semester",templates:{},dayTypes:{},commute:120,commuteOn:true,startHour:8,endHour:21,recent:[],lastOpen:null,focus:{}}
 };

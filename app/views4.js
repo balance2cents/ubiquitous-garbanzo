@@ -58,7 +58,7 @@ function renderSide(){
   return `<div class="side-in">
     <div class="brand"><span class="logo"><i class="slashes">////</i> Four Lanes</span><button class="ib only-m" data-act="side-close" aria-label="Close menu">×</button></div>
     <button class="search-btn" data-act="pal-open">${ic("search")}<span>Search…</span><kbd>⌘ K</kbd></button>
-    <nav class="nav">${nav("today","Today","cal")}${nav("planner","Planner","cal")}${nav("goals","Goals & deadlines","target")}${nav("inbox","Inbox","inbox",inboxN?`<span class="cnt">${inboxN}</span>`:"")}</nav>
+    <nav class="nav">${nav("today","Today","cal")}${nav("planner","Planner","cal")}${nav("goals","Goals & deadlines","target")}${nav("prep","Exam prep","check")}${nav("inbox","Inbox","inbox",inboxN?`<span class="cnt">${inboxN}</span>`:"")}</nav>
     ${pins.length||pinNotes.length?`<div class="sh">Pinned</div><div class="mini">${pins.map(f=>`<button class="nv sm ${ui.route.id===f.id?"act":""}" data-act="go-folder" data-id="${f.id}"><span class="pdot" style="background:${fColor(f)}"></span><span>${esc(f.name)}</span></button>`).join("")}${pinNotes.map(n=>`<button class="nv sm" data-act="open-note" data-id="${n.id}">${ic("doc","ni sm")}<span>${esc(n.title||"Untitled")}</span></button>`).join("")}</div>`:""}
     ${rec.length?`<div class="sh">Continue</div><div class="mini">${rec.map(r=>r.type==="folder"?`<button class="nv sm" data-act="go-folder" data-id="${r.id}">${ic("review","ni sm")}<span>${esc(fLabel(r.id))}</span></button>`:`<button class="nv sm" data-act="open-note" data-id="${r.id}">${ic("doc","ni sm")}<span>${esc(N[r.id].title||"Untitled note")}</span></button>`).join("")}</div>`:""}
     <div class="sh">My spaces <button class="ib" data-act="f-new" data-id="" aria-label="New space" title="New space">+</button></div>
@@ -82,7 +82,7 @@ function holidayOn(d){return eventsOn(d).find(e=>e.allDay&&/holiday|feiertag|chr
 function viewToday(){
   const t=ui.dayView||today(), isT=t===today(), rel=daysBetween(today(),t);
   const dayName=isT?"Today":rel===1?"Tomorrow":rel===-1?"Yesterday":DOW[dow(t)];
-  const dp=dayPlan(t), dt=dayType(t), cap=capacityMin(t), planned=plannedMin(t)+doneMin(t);
+  const dp=dayPlan(t), dt=dayType(t), cap=capacityMin(t), planned=plannedMin(t);
   const focusF=focusFolderOf(t), sug=!focusF?suggestFocus(t):null;
   const evs=eventsOn(t), comm=commuteIntervals(t,evs), blocks=dayBlocks(t);
   const nowM=isT?nowMin():-1, nextB=isT?blocks.find(b=>!b.done&&toMin(b.end)>nowM):blocks.find(b=>!b.done);
@@ -124,6 +124,7 @@ function viewToday(){
     <div class="addbar">${ic("plus")}<input placeholder="Add a task, note or idea…${isT?"":" (goes on "+esc(rel===1?"tomorrow":fmtLong(t))+")"}" data-enter="day-cap-add" data-d="${t}" data-fk="day-cap-add">${ic("ret","muted")}</div>
     <div class="cols">
       <div class="col-main">
+        ${prepTodayCard(t)}
         <div class="h2row"><h2>Your schedule</h2><span class="muted">${blocks.length?`${nDone} of ${blocks.length}`:""}</span></div>
         ${ui.genNote&&ui.genNote.date===t?`<div class="gen-note ${ui.genNote.ok?"":"warnish"}"><span>${esc(ui.genNote.text)}</span>${ui.genNote.noTasks&&ui.genNote.folder?`<button class="lnk" data-act="go-folder" data-id="${ui.genNote.folder}" data-tab="tasks">Add real tasks</button>`:""}<button class="ib" data-act="gen-note-x" aria-label="Dismiss">×</button></div>`:""}
         <div class="sched">${sched||`<p class="empty">${focusF?"Nothing scheduled yet. Press "+(isT?"Generate plan":"Plan")+" to fill the day.":"Pick a day focus above, then generate a plan."}</p>`}</div>
@@ -229,7 +230,7 @@ ACT["wk-mode"]=el=>{ui.weekMode=el.dataset.v;ui.swapSel=[];render();};
 function weekList(wk){
   const sel=ui.swapSel||[];
   const rows=[0,1,2,3,4,5,6].map(i=>{
-    const d=addDays(wk,i), ff=focusFolderOf(d), cap=capacityMin(d), pl=plannedMin(d)+doneMin(d), hol=holidayOn(d), dt=dayType(d);
+    const d=addDays(wk,i), ff=focusFolderOf(d), cap=capacityMin(d), pl=plannedMin(d), hol=holidayOn(d), dt=dayType(d);
     const off=(cap===0||dt==="rest")&&!pl, isSel=sel.includes(d), dls=allDeadlines().filter(x=>x.date===d&&x.official);
     const label=hol&&!ff?`<span class="wl-fixed">${ic("lock")} ${esc(hol.title)}</span>`:dt==="rest"&&!ff?`<span class="wl-fixed"><span class="pdot" style="background:var(--faint)"></span> Rest day</span>`:"";
     return `<div class="wl-row ${isSel?"sel":""} ${d===today()?"is-today":""}">

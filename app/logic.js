@@ -481,14 +481,15 @@ function deadlineRisk(d){
   const open=S.tasks.items.filter(x=>!x.done&&!x.someday&&x.kind!=="idea"&&ids.has(taskFolder(x))&&(!x.due||x.due<=d.date)&&x.id!==d.id);
   const cid=d.folder&&courseIdForFolder(d.folder);
   const hw=cid?openHomework(cid).length:0;
-  const work=open.reduce((s,x)=>s+taskDur(x),0)+hw*45;
+  const eid=d.src+":"+d.id, prepOpen=(typeof prepItems==="function"?prepItems():[]).filter(x=>!x.done&&x.date<d.date&&(x.eid===eid||(x.folder&&ids.has(x.folder)))), prepMin=prepOpen.reduce((s,x)=>s+(x.min||0),0);
+  const work=open.reduce((s,x)=>s+taskDur(x),0)+hw*45+prepMin;
   const lane=(d.folder&&laneOf(d.folder))||"other";
   let cap=0; for(let x=t;x<d.date;x=addDays(x,1))cap+=capacityMin(x);
   cap=Math.round(cap*laneShare(lane));
   const cluster=allDeadlines().filter(o=>o.official&&o.id!==d.id&&Math.abs(daysBetween(o.date,d.date))<=2&&o.date>=t);
   const clusterTxt=cluster.length?` Clusters with ${cluster.slice(0,2).map(o=>o.title).join(", ")}.`:"";
   const isExam=/exam|test|final/i.test(d.type+" "+d.title);
-  if(isExam&&!open.length&&days<=28)return {level:days<=7?"risk":"noplan",text:`No preparation tasks yet and ${inLabel(days)} left${hw?` (only ${plural(hw,"open homework item")})`:""}. Create a preparation plan.${clusterTxt}`,work,cap};
+  if(isExam&&!open.length&&!prepOpen.length&&days<=28)return {level:days<=7?"risk":"noplan",text:`No preparation tasks yet and ${inLabel(days)} left${hw?` (only ${plural(hw,"open homework item")})`:""}. Create a preparation plan.${clusterTxt}`,work,cap};
   if(!work)return {level:"ok",text:`Nothing open for it.${clusterTxt}`,work,cap};
   const ratio=work/Math.max(1,cap);
   const base=`${hm(work)} of open work vs about ${hm(cap)} of realistic ${LANE[lane].name} time before ${fmt(d.date)}.`;

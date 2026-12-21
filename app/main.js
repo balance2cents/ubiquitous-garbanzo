@@ -11,7 +11,7 @@ function render(){
   document.getElementById("scrim").hidden=!ui.sideOpen;
   const r=ui.route.view; let html;
   try{
-    html=r==="planner"?viewPlanner():r==="goals"?viewGoals():r==="inbox"?viewInbox():r==="folder"?viewFolder():r==="review"?viewReview():r==="analytics"?viewAnalytics():r==="archive"?viewArchive():r==="settings"?viewSettings():viewToday();
+    html=r==="prep"?viewPrep():r==="planner"?viewPlanner():r==="goals"?viewGoals():r==="inbox"?viewInbox():r==="folder"?viewFolder():r==="review"?viewReview():r==="analytics"?viewAnalytics():r==="archive"?viewArchive():r==="settings"?viewSettings():viewToday();
   }catch(e){console.error(e);html=`<div class="page"><p class="warn">Something went wrong drawing this view. Your data is safe. <button class="lnk" data-act="go" data-v="today">Go to Today</button></p><pre class="small muted">${esc(e&&e.message)}</pre></div>`;}
   const v=document.getElementById("view"), sy=window.scrollY;
   v.innerHTML=html;
@@ -185,7 +185,7 @@ ACT["pl-edit-close"]=()=>{ui.plEdit=null;ui.openTask=null;render();};
 let aiMsgs=[], aiBusy=false, aiCtl=null, aiStream="", aiPending=null, aiDraft="", aiSample=undefined, aiErr="";
 async function getSample(){if(aiSample!==undefined)return aiSample;try{aiSample=window.claude&&window.claude.use?await window.claude.use("sample"):null;}catch(e){aiSample=null;}return aiSample;}
 ACT["ai-toggle"]=()=>{ui.aiOpen=!ui.aiOpen;ui.sideOpen=false;render();if(ui.aiOpen){getSample().then(()=>renderAi());setTimeout(()=>{const i=document.getElementById("ai-in");if(i)i.focus();},30);}};
-const AI_STARTERS=["Plan my day around what's due","Am I on track for the January exams?","What should I drop this week?","I lost a week. Help me reorganize."];
+const AI_STARTERS=["Build my exam prep plan","Plan my day around what's due","Am I on track for the January exams?","What should I drop this week?","I lost a week. Help me reorganize."];
 function renderAi(){
   const el=document.getElementById("ai"); el.hidden=!ui.aiOpen; document.body.classList.toggle("ai-on",!!ui.aiOpen); if(!ui.aiOpen)return;
   const msgs=aiMsgs.map(m=>`<div class="msg ${m.role}">${m.role==="assistant"?`<span class="tag-ai">AI</span>`:""}<div class="mt">${fmtAi(m.content)}</div></div>`).join("");
@@ -201,7 +201,7 @@ function renderAi(){
   const nb=el.querySelector(".ai-msgs"); if(nb&&stick)nb.scrollTop=nb.scrollHeight;
 }
 function fmtAi(s){return esc(s).replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/^[-•] (.*)$/gm,"<span class=\"bl\">• $1</span>").replace(/\n/g,"<br>");}
-ACT["ai-starter"]=el=>{aiDraft=el.dataset.v;aiSend();};
+ACT["ai-starter"]=el=>{if(/exam prep plan/i.test(el.dataset.v)){ui.aiOpen=false;return go({view:"prep"});}aiDraft=el.dataset.v;aiSend();};
 ACT["ai-send"]=()=>aiSend();
 ACT["ai-stop"]=()=>{if(aiCtl)aiCtl.abort();};
 ACT["ai-apply"]=()=>{const p=aiPending;aiPending=null;if(p)p.run();aiMsgs.push({role:"assistant",content:"Applied. You can undo it with ⌘/Ctrl+Z."});render();};
@@ -219,6 +219,7 @@ function aiContext(){
   L.push("Open tasks (most urgent first): ");
   S.tasks.items.filter(x=>!x.done&&!x.someday&&x.kind!=="idea").sort((a,b)=>taskRank(a)-taskRank(b)).slice(0,30).forEach(x=>L.push(`- [${x.id}] ${x.text} | ${fLabel(taskFolder(x))}${x.date?" | scheduled "+x.date:""}${x.due?" | due "+x.due:""} | ${hm(taskDur(x))}${x.pin===t?" | today's priority":""}`));
   const hw=openHomework(); if(hw.length){L.push("Open homework:");hw.slice(0,15).forEach(x=>L.push(`- ${x.c.name}: ${x.i.text} (week ${x.n})`));}
+  const pt=(S.prep.days||{})[t]||[]; if(pt.length){L.push("Exam prep plan for today:");pt.forEach(x=>L.push(`- ${x.title} (${hm(x.min)})${x.done?" done":x.applied?" on schedule":""}`));}
   L.push("Deadlines next 60 days:");
   allDeadlines().filter(d=>daysBetween(t,d.date)<=60&&d.date>=addDays(t,-7)).slice(0,25).forEach(d=>{const r=d.official?deadlineRisk(d):null;L.push(`- ${d.date} ${d.title} | ${fLabel(d.folder)}${d.official?" | OFFICIAL (never move)":""}${r?" | risk: "+r.level:""}`);});
   const gs=S.goals.items.filter(g=>!g.archived&&!g.done); if(gs.length){L.push("Goals:");gs.forEach(g=>{const pr=goalProgress(g);L.push(`- ${g.title}${g.target?" by "+g.target:""} | ${pr.text}`);});}

@@ -275,6 +275,8 @@ async function aiSend(){
 /* ---------- boot ---------- */
 function afterLoad(){
   if(!S.spaces.folders.length){update("spaces",s=>{s.folders=buildDefaultSpaces().folders;},{noUndo:true,render:false});ui.expanded["sp-uni"]=true;ui.expanded["sem-f26"]=true;saveUi();}
+  // scrub private event details that older versions cached
+  if(Object.values(S.calendar.events||{}).some(e=>e.priv&&(e.title!=="Private event"||e.loc)))update("calendar",c=>{Object.values(c.events).forEach(e=>{if(e.priv){e.title="Private event";e.loc="";}});},{noUndo:true,render:false});
   const last=S.prefs.lastOpen;
   if(last&&daysBetween(last,today())>=7)ui.welcomeBack=daysBetween(last,today());
   if(last!==today())update("prefs",p=>{p.lastOpen=today();},{noUndo:true,render:false});

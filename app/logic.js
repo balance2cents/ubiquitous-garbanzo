@@ -222,8 +222,9 @@ async function calLoadList(){
 }
 function normEvent(ev,calId){
   const allDay=!!(ev.start&&ev.start.date&&!ev.start.dateTime);
-  return {id:ev.id,cal:calId,title:String(ev.summary||"(busy)").slice(0,140),start:allDay?ev.start.date:(ev.start||{}).dateTime,end:allDay?(ev.end||{}).date:(ev.end||{}).dateTime,allDay,
-    loc:String(ev.location||"").slice(0,80),status:ev.status||"confirmed",transparent:ev.transparency==="transparent"||ev.availability==="AVAILABILITY_FREE",updated:ev.updated||"",priv:ev.visibility==="private"};
+  const priv=ev.visibility==="private"||ev.visibility==="confidential";
+  return {id:ev.id,cal:calId,title:priv?"Private event":String(ev.summary||"(busy)").slice(0,140),start:allDay?ev.start.date:(ev.start||{}).dateTime,end:allDay?(ev.end||{}).date:(ev.end||{}).dateTime,allDay,
+    loc:priv?"":String(ev.location||"").slice(0,80),status:ev.status||"confirmed",transparent:ev.transparency==="transparent"||ev.availability==="AVAILABILITY_FREE",updated:ev.updated||"",priv};
 }
 async function calRefresh(manual){
   if(calState.busy)return;
@@ -362,6 +363,21 @@ function candidatesFor(date,folderId,preset){
   if(preset==="mixed"){const per={};return out.filter(c=>{per[c.folder]=(per[c.folder]||0)+1;return per[c.folder]<=2;});}
   return out;
 }
+// When a focus has no open tasks, plan concrete study work instead of vague "deep work"
+function studyFillers(fid){
+  const f=fById(fid); if(!f)return ["Focused work"];
+  const name=f.name, m=f.meta||{}, cid=courseIdForFolder(fid);
+  if(cid||f.kind==="course"){
+    const weak=(m.topics||[]).filter(t=>(t.level||0)<2).map(t=>"Practice problems: "+t.name);
+    const exam=allDeadlines().find(d=>d.official&&d.folder===fid&&d.date>=today()&&/exam|test/i.test(d.type+" "+d.title));
+    const base=[`Active recall: ${name}`,`Practice problems: ${name}`,`Review mistakes and weak spots: ${name}`];
+    if(exam&&daysBetween(today(),exam.date)<=21)base.splice(2,0,`Timed practice set: ${name}`);
+    return weak.concat(base);
+  }
+  if(f.kind==="german")return ["German: vocabulary review","German: grammar unit","German: listening + shadowing"];
+  if(f.kind==="book")return ["Novel: draft the next scene","Novel: revise yesterday's pages"];
+  return [`Focused work: ${name}`];
+}
 function generateDayPlan(date,o){
   o=o||{}; const preset=o.preset||"focus";
   let folder=o.folder!==undefined?o.folder:focusFolderOf(date);
@@ -375,22 +391,28 @@ function generateDayPlan(date,o){
   const placed=[]; let remaining=Math.round(avail), cursor=o.start!=null?o.start:0, n=0;
   const tryPlace=(c,dur)=>{const slot=findSlot(date,dur,{exclude,extra:placed.map(p=>({s:toMin(p.start),e:toMin(p.end)+(p.brk||0)})),after:cursor});
     if(!slot)return false; const s=slot.s; n++; const brk=n%2===0?30:15;
-    placed.push({id:"b"+uid(),lane:c.lane||laneOf(folder)||"other",folder:c.folder||folder,sub:c.sub||(c.folder&&courseIdForFolder(c.folder))||null,taskId:c.taskId||null,hw:c.hw||null,start:minTo(s),end:minTo(s+dur),label:c.label,gen:true,brk});
+    placed.push({filler:!!c.filler,id:"b"+uid(),lane:c.lane||laneOf(folder)||"other",folder:c.folder||folder,sub:c.sub||(c.folder&&courseIdForFolder(c.folder))||null,taskId:c.taskId||null,hw:c.hw||null,start:minTo(s),end:minTo(s+dur),label:c.label,gen:true,brk});
     remaining-=dur; cursor=s+dur+brk; return true;};
   for(const c of cands){if(remaining<25)break;let dur=Math.min(Math.max(c.dur||45,25),maxS);if(dur>remaining)dur=remaining;if(dur<25)continue;tryPlace(c,dur);}
   // no more concrete tasks: keep the focus as open deep-work time rather than inventing tasks
-  let k=0; while(folder&&preset!=="admin"&&remaining>=45&&k<3){const dur=Math.min(maxS,remaining);if(!tryPlace({label:"Deep work: "+fLabel(folder),folder,lane:laneOf(folder)},dur))break;k++;}
+  const fillers=studyFillers(folder); let k=0;
+  while(folder&&preset!=="admin"&&remaining>=45&&k<4){const dur=Math.min(maxS,remaining);if(!tryPlace({label:fillers[k%fillers.length],folder,lane:laneOf(folder),filler:true},dur))break;k++;}
   // one short maintenance item from another active lane
   if(preset==="focus"&&folder&&remaining>=20&&(o.maintenance!==false)){
     const other=S.tasks.items.filter(t=>!t.done&&!t.someday&&t.kind!=="idea"&&taskLane(t)!==laneOf(folder)&&modeOf(taskLane(t),date)!=="pause"&&taskDur(t)<=30&&!placed.some(p=>p.taskId===t.id)).sort((a,b)=>taskRank(a,date)-taskRank(b,date))[0];
     if(other)tryPlace({taskId:other.id,label:other.text,lane:taskLane(other),folder:taskFolder(other)},Math.min(30,taskDur(other)));
   }
   batchUndo(["plan","tasks"],"generated plan");
-  editDay(date,d=>{d.blocks=(d.blocks||[]).filter(b=>!(b.gen&&!b.done)).concat(placed.map(p=>{const x=Object.assign({},p);delete x.brk;return x;}));if(folder){d.focusFolder=folder;d.focus=laneOf(folder);d.focusSub=courseIdForFolder(folder);}d.preset=preset;},{noUndo:true,render:false});
+  editDay(date,d=>{d.blocks=(d.blocks||[]).filter(b=>!(b.gen&&!b.done)).concat(placed.map(p=>{const x=Object.assign({},p);delete x.brk;delete x.filler;return x;}));if(folder){d.focusFolder=folder;d.focus=laneOf(folder);d.focusSub=courseIdForFolder(folder);}d.preset=preset;},{noUndo:true,render:false});
   update("tasks",s=>placed.forEach(p=>{if(p.taskId){const t=s.items.find(x=>x.id===p.taskId);if(t)t.date=date;}}),{noUndo:true,render:false});
-  render();
   const min=placed.reduce((s,p)=>s+toMin(p.end)-toMin(p.start),0);
-  return {count:placed.length,min,msg:placed.length?`Planned ${plural(placed.length,"session")} · ${hm(min)}`:"No free time left in today's window to plan."};
+  ui.fresh=new Set(placed.map(p=>p.id));
+  const nTask=placed.filter(p=>p.taskId||p.hw).length, nFill=placed.filter(p=>p.filler).length;
+  const why=!placed.length?(avail<25?`Nothing added: ${hm(Math.max(0,avail))} of focus time left after what's already planned. Raise "Time available" or remove a session.`:"Nothing added: no free slot left in the day's window (check your calendar and the day's end hour in Settings)."):
+    `Added ${plural(placed.length,"session")} (${hm(min)})`+(nTask?`: ${nTask} from your tasks`:"")+(nFill?`${nTask?",":":"} ${nFill} study ${nFill===1?"block":"blocks"} because ${folder?fLabel(folder):"this focus"} has no open tasks`:"")+".";
+  ui.genNote={date,text:why,ok:placed.length>0,noTasks:nFill>0&&!nTask,folder};
+  render();
+  return {count:placed.length,min,msg:why};
 }
 function replanDay(date,o){
   o=o||{}; const now=date===today()?nowMin():0;

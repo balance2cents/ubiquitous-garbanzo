@@ -125,8 +125,16 @@ function viewToday(){
     <div class="cols">
       <div class="col-main">
         <div class="h2row"><h2>Your schedule</h2><span class="muted">${blocks.length?`${nDone} of ${blocks.length}`:""}</span></div>
+        ${ui.genNote&&ui.genNote.date===t?`<div class="gen-note ${ui.genNote.ok?"":"warnish"}"><span>${esc(ui.genNote.text)}</span>${ui.genNote.noTasks&&ui.genNote.folder?`<button class="lnk" data-act="go-folder" data-id="${ui.genNote.folder}" data-tab="tasks">Add real tasks</button>`:""}<button class="ib" data-act="gen-note-x" aria-label="Dismiss">×</button></div>`:""}
         <div class="sched">${sched||`<p class="empty">${focusF?"Nothing scheduled yet. Press "+(isT?"Generate plan":"Plan")+" to fill the day.":"Pick a day focus above, then generate a plan."}</p>`}</div>
-        ${ui.addSess===t?`<div class="inline-form addsess"><input id="as-t" class="tm" placeholder="Time" value="${(()=>{const s=findSlot(t,60);return s?minTo(s.s):"9:00";})()}" data-enter="as-save" data-d="${t}" aria-label="Start time, e.g. 9:30 or 2pm"><input id="as-x" placeholder="What? e.g. Journal entries 60m" data-enter="as-save" data-d="${t}" data-fk="as-x"><select id="as-c" class="sm" aria-label="Type">${catOptions(null,{none:"Type: guess"})}</select><button class="btn sm primary" data-act="as-save" data-d="${t}">Add</button><button class="btn sm" data-act="as-cancel">Cancel</button></div>`
+        ${ui.addSess===t?`<div class="task-detail addsess-form"><div class="grid2">
+          <label>Title<input id="as-x" placeholder="e.g. Journal entries" data-enter="as-save" data-d="${t}" data-fk="as-x"></label>
+          <label>Type<select id="as-c">${catOptions(focusF||null,{none:"Choose a type"})}</select></label>
+          <label>Start<input id="as-t" placeholder="e.g. 9:30 or 2pm" value="${(()=>{const s=findSlot(t,60);return s?minTo(s.s):"";})()}" data-enter="as-save" data-d="${t}"></label>
+          <label>Length<input id="as-l" placeholder="e.g. 90 or 1h30" value="1h" data-enter="as-save" data-d="${t}"></label>
+          <label>Day<input type="date" id="as-d" value="${t}"></label>
+          <label class="chk-l"><input type="checkbox" id="as-lock"> Locked (never moved by replanning)</label></div>
+          <div class="row-btns"><button class="btn sm primary" data-act="as-save" data-d="${t}">Add session</button><button class="btn sm" data-act="as-cancel">Cancel</button></div></div>`
           :`<button class="add-sess" data-act="as-open" data-d="${t}">${ic("plus")} Add session</button>`}
       </div>
       <div class="col-side">
@@ -156,18 +164,23 @@ KEY["day-cap-add"]=el=>{const v=el.value.trim();if(!v)return;const d=el.dataset.
   addTask({text:p.text,folder:p.folder,date:p.date||d,due:p.due,dur:p.dur,rec:p.rec,inbox:true,kind:p.kind==="idea"?"idea":undefined});};
 ACT["as-open"]=el=>{ui.addSess=el.dataset.d;render();setTimeout(()=>{const x=document.getElementById("as-x");if(x)x.focus();},20);};
 ACT["as-cancel"]=()=>{ui.addSess=null;render();};
-function asSave(el){const d=el.dataset.d,tv=(document.getElementById("as-t")||{}).value,raw=((document.getElementById("as-x")||{}).value||"").trim();
-  if(!raw||!tv){toast("Add a time and what it's for.");return;}
-  const s=parseTimeStr(tv); if(s==null){toast("Couldn't read that time. Try 9:30, 930 or 2pm.");return;}
-  const p=parseCapture(raw),dur=p.dur||60,cv=(document.getElementById("as-c")||{}).value,f=cv?resolveCat(cv):(p.folder||focusFolderOf(d));
-  editDay(d,x=>{(x.blocks||(x.blocks=[])).push({id:"b"+uid(),lane:(f&&laneOf(f))||"other",folder:f,sub:f?courseIdForFolder(f):null,start:minTo(s),end:minTo(s+dur),label:p.text});},{label:"new session"});
-  ui.addSess=null;render();}
+ACT["gen-note-x"]=()=>{ui.genNote=null;render();};
+function asSave(el){
+  const g=id=>(document.getElementById(id)||{}), title=(g("as-x").value||"").trim(), day=g("as-d").value||el.dataset.d;
+  const st=parseTimeStr(g("as-t").value), len=parseDurStr(g("as-l").value), cv=g("as-c").value;
+  if(!title&&!cv){toast("Give it a title or pick a type.");return;}
+  if(st==null){toast("Couldn't read the start time. Try 9:30, 930 or 2pm.");return;}
+  if(!len){toast("Couldn't read the length. Try 90, 45m or 1h30.");return;}
+  const f=cv?resolveCat(cv):(parseCapture(title).folder||null);
+  const clash=busyIntervals(day,{}).find(x=>x.s<st+len&&x.e>st);
+  editDay(day,x=>{(x.blocks||(x.blocks=[])).push({id:"b"+uid(),lane:(f&&laneOf(f))||"other",folder:f,sub:f?courseIdForFolder(f):null,start:minTo(st),end:minTo(st+len),label:title,locked:!!g("as-lock").checked});},{label:"new session"});
+  ui.addSess=null;render();toastUndo(`Added ${title||fLabel(f)} · ${day===today()?"today":fmtLong(day)} ${minTo(st)}–${minTo(st+len)}${clash?" (overlaps something, check the schedule)":""}.`);}
 KEY["as-save"]=asSave; ACT["as-save"]=asSave;
 
 function schedBlock(b,date,isNext){
   const f=blockFolder(b), plats=f?platformsFor(f):[];
   const past=date===today()&&toMin(b.end)<nowMin()&&!b.done, editing=ui.openTask==="b-"+b.id, running=ui.timer&&ui.timer.blockId===b.id;
-  return `<div class="srow blk ${b.done?"done":""} ${past&&!running?"missed":""} ${isNext?"next":""} ${running?"is-running"+(ui.timer.pausedAt?" is-paused":""):""}" style="--c:${f?fColor(f):`var(--${b.lane||"other"})`}">
+  return `<div class="srow blk ${ui.fresh&&ui.fresh.has(b.id)?"fresh":""} ${b.done?"done":""} ${past&&!running?"missed":""} ${isNext?"next":""} ${running?"is-running"+(ui.timer.pausedAt?" is-paused":""):""}" style="--c:${f?fColor(f):`var(--${b.lane||"other"})`}">
     <span class="stime">${b.start}</span>
     <button class="ck ${b.done?"on":""}" data-act="${b.done?"blk-undone":"blk-done"}" data-d="${date}" data-id="${b.id}" aria-label="${b.done?"Mark not done":"Mark done"}"></button>
     <div class="sbody"><b>${b.locked?"🔒 ":""}${esc(blockTitle(b))}</b><small>${b.done&&b.actual?`<span class="logged ${b.actualSec?(b.actualSec/60>blockMin(b)?"over":"under"):""}">✓ logged ${b.actualSec?fmtSec(b.actualSec):hm(b.actual)} of ${hm(blockMin(b))} planned</span>`:hm(blockMin(b))}${f?` · <span class="fdot" style="background:${f?fColor(f):"var(--faint)"}"></span>${esc(fLabel(f))}`:""}${b.gen?" · auto-planned":""}${past?` · <span class="late">missed</span>`:""}${false?"":!b.done&&b.logged?` · ${hm(b.logged)} logged so far`:""}</small></div>

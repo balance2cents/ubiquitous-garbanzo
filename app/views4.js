@@ -181,8 +181,9 @@ KEY["as-save"]=asSave; ACT["as-save"]=asSave;
 function schedBlock(b,date,isNext){
   const f=blockFolder(b), plats=f?platformsFor(f):[];
   const past=date===today()&&toMin(b.end)<nowMin()&&!b.done, editing=ui.openTask==="b-"+b.id, running=ui.timer&&ui.timer.blockId===b.id;
-  return `<div class="srow blk ${ui.fresh&&ui.fresh.has(b.id)?"fresh":""} ${b.done?"done":""} ${past&&!running?"missed":""} ${isNext?"next":""} ${running?"is-running"+(ui.timer.pausedAt?" is-paused":""):""}" style="--c:${f?fColor(f):`var(--${b.lane||"other"})`}">
-    <span class="stime">${b.start}</span>
+  const movable=isMovable(b,date);
+  return `<div ${movable?`data-mv="${b.id}" data-d="${date}"`:""} class="srow blk ${movable?"movable":""} ${ui.fresh&&ui.fresh.has(b.id)?"fresh":""} ${b.done?"done":""} ${past&&!running?"missed":""} ${isNext?"next":""} ${running?"is-running"+(ui.timer.pausedAt?" is-paused":""):""}" style="--c:${f?fColor(f):`var(--${b.lane||"other"})`}">
+    <span class="stime">${movable?`<span class="grip" data-grip="${b.id}" title="Drag to reorder" aria-hidden="true">⋮⋮</span>`:""}${b.start}</span>
     <button class="ck ${b.done?"on":""}" data-act="${b.done?"blk-undone":"blk-done"}" data-d="${date}" data-id="${b.id}" aria-label="${b.done?"Mark not done":"Mark done"}"></button>
     <div class="sbody"><b>${b.locked?"🔒 ":""}${esc(blockTitle(b))}</b><small>${b.done&&b.actual?`<span class="logged ${b.actualSec?(b.actualSec/60>blockMin(b)?"over":"under"):""}">✓ logged ${b.actualSec?fmtSec(b.actualSec):hm(b.actual)} of ${hm(blockMin(b))} planned</span>`:hm(blockMin(b))}${f?` · <span class="fdot" style="background:${f?fColor(f):"var(--faint)"}"></span>${esc(fLabel(f))}`:""}${b.gen?" · auto-planned":""}${past?` · <span class="late">missed</span>`:""}${false?"":!b.done&&b.logged?` · ${hm(b.logged)} logged so far`:""}</small></div>
     <div class="sacts">${running?`<button class="btn start running" data-act="timer-stop">■ Stop, done &amp; log <span class="js-timer">${timerClock()}</span></button>${ui.timer.pausedAt?`<button class="btn sm" data-act="timer-resume">${ic("play")} Resume</button>`:`<button class="btn sm" data-act="timer-pause">❚❚ Pause</button>`}<button class="btn xs" data-act="timer-cancel">Discard</button>`
@@ -197,7 +198,7 @@ function schedBlock(b,date,isNext){
       <label>Length<input value="${hm(blockMin(b))}" placeholder="e.g. 90 or 1h30" data-ch="blk-f" data-f="dur" data-d="${date}" data-id="${b.id}"></label>
       <label>Move to day<input type="date" value="${date}" data-ch="blk-move" data-d="${date}" data-id="${b.id}"></label>
       <label class="chk-l"><input type="checkbox" ${b.locked?"checked":""} data-ch="blk-lock" data-d="${date}" data-id="${b.id}"> Locked (never moved by replanning)</label></div>
-      <div class="row-btns"><button class="btn sm danger" data-act="blk-del" data-d="${date}" data-id="${b.id}">Remove session</button></div></div>`:""}
+      <div class="row-btns">${movable?`<button class="btn sm" data-act="blk-shift" data-v="-1" data-d="${date}" data-id="${b.id}">↑ Earlier</button><button class="btn sm" data-act="blk-shift" data-v="1" data-d="${date}" data-id="${b.id}">↓ Later</button>`:""}<button class="btn sm danger" data-act="blk-del" data-d="${date}" data-id="${b.id}">Remove session</button></div></div>`:""}
   </div>`;
 }
 
@@ -283,3 +284,21 @@ ACT["swap-apply"]=()=>{
 const pageHero=(title,sub,right,extra)=>`<header class="hero"><div><h1 class="big">${title}</h1>${sub?`<p class="sub">${sub}</p>`:""}${extra||""}</div>${right?`<div class="hero-r">${right}</div>`:""}</header>`;
 const pageBanner=(inner,cls)=>`<section class="banner slim ${cls||""}">${alpsArt()}<div class="banner-in">${inner}</div></section>`;
 const tabSeg=(items,val,act)=>`<div class="seg big">${items.map(([k,l])=>`<button data-act="${act}" data-v="${k}" aria-pressed="${val===k}">${l}</button>`).join("")}</div>`;
+
+/* ---------- reorder sessions within a day ---------- */
+function isMovable(b,date){return !b.done&&!b.locked&&!(ui.timer&&ui.timer.blockId===b.id)&&!(date===today()&&toMin(b.end)<=nowMin());}
+function movableOrder(date){return dayBlocks(date).filter(b=>isMovable(b,date)).map(b=>b.id);}
+// Re-time the movable sessions in the given order, starting at the earliest of their current starts
+function reorderSessions(date,ids){
+  const bl=dayBlocks(date), mv=ids.map(id=>bl.find(b=>b.id===id)).filter(Boolean); if(mv.length<2)return;
+  const set=new Set(mv.map(b=>b.id)); let cursor=Math.min(...mv.map(b=>toMin(b.start)));
+  const placed=[], res={}; let failed=0;
+  mv.forEach(b=>{const dur=blockMin(b);const slot=findSlot(date,dur,{after:cursor,exclude:x=>set.has(x.id),extra:placed});
+    if(slot){res[b.id]=slot.s;placed.push({s:slot.s,e:slot.s+dur+15});cursor=slot.s+dur+15;}else failed++;});
+  if(failed){toast("Not enough free time later in the day to fit that order. Nothing changed.");return render();}
+  editDay(date,d=>{(d.blocks||[]).forEach(x=>{if(res[x.id]!=null){const dur=blockMin(x);x.start=minTo(res[x.id]);x.end=minTo(res[x.id]+dur);x.gen=false;}});},{label:"reorder sessions"});
+  ui.fresh=new Set([ids[0]]);
+}
+ACT["blk-shift"]=el=>{const d=el.dataset.d,id=el.dataset.id,o=movableOrder(d),i=o.indexOf(id),j=i+Number(el.dataset.v);
+  if(i<0||j<0||j>=o.length){toast(Number(el.dataset.v)<0?"Already the first movable session.":"Already the last movable session.");return;}
+  [o[i],o[j]]=[o[j],o[i]];reorderSessions(d,o);ui.fresh=new Set([id]);render();toastUndo("Order changed, times updated.");};

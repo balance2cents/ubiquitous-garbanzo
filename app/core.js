@@ -329,9 +329,11 @@ function taskFolder(t){
 function taskLane(t){const f=taskFolder(t);return (f&&laneOf(f))||t.lane||"other";}
 const isInbox=t=>!t.done&&!t.someday&&!taskFolder(t);
 const tById=id=>S.tasks.items.find(t=>t.id===id);
+// a task lives in its home folder plus any linked folders (t.also), as one shared task
+const inFolders=(t,ids)=>ids.has(taskFolder(t))||(t.also||[]).some(f=>ids.has(f)&&fById(f));
 function tasksIn(folderId,deep){
   const ids=new Set(deep?subtree(folderId):[folderId]);
-  return S.tasks.items.filter(t=>ids.has(taskFolder(t)));
+  return S.tasks.items.filter(t=>inFolders(t,ids));
 }
 const taskDur=t=>t.dur||(t.kind==="idea"?0:45);
 const depBlocked=t=>t.after&&tById(t.after)&&!tById(t.after).done;

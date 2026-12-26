@@ -92,14 +92,16 @@ function parseCapture(raw,ctxFolder){
   if(m&&!out.date){out.date=parseDateWord(m[1]);}
   // folder
   // the folder you're in always wins; keyword guessing only happens without one
-  const inf=ctxFolder?null:inferFolder(s);
-  if(ctxFolder&&fById(ctxFolder))out.folder=ctxFolder;
+  const inf=inferFolder(s);
+  if(ctxFolder&&fById(ctxFolder)){out.folder=ctxFolder;
+    // e.g. "buy a mic stand" in Music: home is Music, also linked to Purchases (unless it's the same branch)
+    if(inf&&inf.id!==ctxFolder&&!subtree(ctxFolder).includes(inf.id)&&!subtree(inf.id).includes(ctxFolder))out.also=inf.id;}
   else if(inf){out.folder=inf.id;out.inferred.push("folder");}
   // tidy title
   let t=s.replace(/\s+/g," ").trim();
   t=t.replace(/^(please\s+)?(add|create|save|remind me to|remind me|todo:?|task:?)\s+/i,"");
   t=t.replace(/^(an?\s+)?idea\s+(about|for|on)\s+/i,"").replace(/^(an?\s+)/i,"");
-  if(inf&&out.kind!=="task"){t=t.replace(new RegExp("\\s+(for|to|in|into)\\s+(my\\s+)?(the\\s+)?"+inf.match.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"('s)?(\\s+[a-z ]*notes?)?\\s*$","i"),"");}
+  if(inf&&!ctxFolder&&out.kind!=="task"){t=t.replace(new RegExp("\\s+(for|to|in|into)\\s+(my\\s+)?(the\\s+)?"+inf.match.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"('s)?(\\s+[a-z ]*notes?)?\\s*$","i"),"");}
   t=t.replace(/\s+(to|in|into)\s+my\s+[a-z' ]*notes?$/i,"").replace(/\s+idea$/i," idea").replace(/[.\s]+$/,"");
   out.text=t?t.charAt(0).toUpperCase()+t.slice(1):raw.trim();
   return out;
@@ -112,7 +114,7 @@ function saveCapture(raw,ctxFolder){
     toast(`Note saved to Inbox`,{act:"open-note",label:"Open",data:`data-id="${id}"`});
     return {p,id};
   }
-  const fields={text:p.text,folder:p.folder,lane:p.folder?laneOf(p.folder):null,date:p.date,due:p.due,dur:p.dur,rec:p.rec,inbox:true};
+  const fields={text:p.text,folder:p.folder,lane:p.folder?laneOf(p.folder):null,date:p.date,due:p.due,dur:p.dur,rec:p.rec,inbox:true,also:p.also?[p.also]:undefined};
   if(p.kind==="idea"){fields.kind="idea";if(!p.folder)fields.someday=true;}
   const t=addTask(fields,{render:false});
   if(t&&p.time&&(p.date||today())){
@@ -121,7 +123,7 @@ function saveCapture(raw,ctxFolder){
     update("tasks",s=>{const x=s.items.find(i=>i.id===t.id);if(x)x.date=date;},{noUndo:true,render:false});
   }
   render();
-  const bits=[p.kind==="idea"?"Idea":"Task","→ Inbox"+(p.folder?" + "+fLabel(p.folder):"")];
+  const bits=[p.kind==="idea"?"Idea":"Task","→ Inbox"+(p.folder?" + "+fLabel(p.folder):"")+(p.also?" + "+fLabel(p.also):"")];
   if(p.date)bits.push(fmtLong(p.date)+(p.time?" "+p.time:"")); if(p.dur)bits.push(hm(p.dur)); if(p.due)bits.push("due "+fmt(p.due)); if(p.rec)bits.push("repeats");
   toast(bits.join(" · "),{act:"undo",label:"Undo"});
   return {p,t};
@@ -355,7 +357,7 @@ function candidatesFor(date,folderId,preset){
   }else if(preset==="admin"){
     tasks=S.tasks.items.filter(t=>ok(t)&&(taskLane(t)==="other"||taskDur(t)<=30));
   }else{
-    const ids=new Set(subtree(folderId)); tasks=S.tasks.items.filter(t=>ok(t)&&ids.has(taskFolder(t)));
+    const ids=new Set(subtree(folderId)); tasks=S.tasks.items.filter(t=>ok(t)&&inFolders(t,ids));
   }
   tasks.sort((a,b)=>taskRank(a,date)-taskRank(b,date));
   const out=tasks.map(t=>({taskId:t.id,label:t.text,dur:taskDur(t),lane:taskLane(t),folder:taskFolder(t)}));
@@ -479,7 +481,7 @@ function deadlineRisk(d){
   const t=today(); const days=daysBetween(t,d.date);
   if(days<0)return {level:"late",text:"Date has passed. Mark it met or move it."};
   const ids=d.folder?new Set(subtree(d.folder)):new Set();
-  const open=S.tasks.items.filter(x=>!x.done&&!x.someday&&x.kind!=="idea"&&ids.has(taskFolder(x))&&(!x.due||x.due<=d.date)&&x.id!==d.id);
+  const open=S.tasks.items.filter(x=>!x.done&&!x.someday&&x.kind!=="idea"&&inFolders(x,ids)&&(!x.due||x.due<=d.date)&&x.id!==d.id);
   const cid=d.folder&&courseIdForFolder(d.folder);
   const hw=cid?openHomework(cid).length:0;
   const eid=d.src+":"+d.id, prepOpen=(typeof prepItems==="function"?prepItems():[]).filter(x=>!x.done&&x.date<d.date&&(x.eid===eid||(x.folder&&ids.has(x.folder)))), prepMin=prepOpen.reduce((s,x)=>s+(x.min||0),0);

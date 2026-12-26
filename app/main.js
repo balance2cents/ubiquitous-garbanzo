@@ -28,7 +28,7 @@ function render(){
 function capHint(v){
   if(!v.trim())return "";
   const p=parseCapture(v,ui.route.view==="folder"?ui.route.id:null);
-  const bits=[p.kind==="note"?"Note":p.kind==="idea"?"Idea":"Task",p.folder?"→ "+fLabel(p.folder):"→ Inbox"];
+  const bits=[p.kind==="note"?"Note":p.kind==="idea"?"Idea":"Task",(p.folder?"→ "+fLabel(p.folder):"→ Inbox")+(p.also?" + "+fLabel(p.also):"")];
   if(p.date)bits.push(fmtLong(p.date)+(p.time?" "+p.time:""));else if(p.time)bits.push("today "+p.time);
   if(p.dur)bits.push(hm(p.dur)); if(p.due)bits.push("due "+fmt(p.due)); if(p.rec)bits.push("↻ "+recLabel(p.rec));
   return bits.join(" · ");

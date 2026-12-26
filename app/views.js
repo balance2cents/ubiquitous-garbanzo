@@ -31,6 +31,7 @@ function taskRow(t,o){
   if(t.rec)meta.push(`<span class="m">↻ ${recLabel(t.rec)}</span>`);
   if(subs.length)meta.push(`<span class="m">${subDone}/${subs.length}</span>`);
   if(t.prio===1)meta.push(`<span class="m hi">High</span>`);
+  (t.also||[]).filter(x=>fById(x)&&x!==taskFolder(t)&&!(ui.route.view==="folder"&&ui.route.id===x)).forEach(x=>meta.push(`<button class="chip also" style="--c:${fColor(x)}" data-act="go-folder" data-id="${x}" title="Also in ${esc(fPathLabel(x))}">+ ${esc(fLabel(x))}</button>`));
   if(depBlocked(t))meta.push(`<span class="m">waits on “${esc(tById(t.after).text.slice(0,24))}”</span>`);
   if(t.status==="waiting")meta.push(`<span class="m">Waiting</span>`);
   return `<div class="task ${t.done?"done":""} ${open?"open":""}" data-tid="${t.id}" draggable="${o.drag?"true":"false"}">
@@ -59,6 +60,7 @@ function taskDetail(t){
       <label>Time<input class="tm" value="${(()=>{const b=t.date&&dayBlocks(t.date).find(x=>x.taskId===t.id);return b?b.start:"";})()}" placeholder="e.g. 9:30 or 2pm" data-ch="task-time" data-id="${t.id}"></label>
       <label>Status<select data-ch="task-f" data-f="status" data-id="${t.id}"><option value="">Open</option><option value="waiting" ${t.status==="waiting"?"selected":""}>Waiting</option></select></label>
     </div>
+    <div class="also-ed"><span class="pq-l">Also shows in</span>${(t.also||[]).filter(x=>fById(x)).map(x=>`<span class="chip" style="--c:${fColor(x)}">${esc(fLabel(x))}<button class="ib xs" data-act="also-del" data-id="${t.id}" data-f="${x}" aria-label="Remove from ${esc(fLabel(x))}">×</button></span>`).join("")}<select class="sm" data-ch="also-add" data-id="${t.id}" aria-label="Also show in another folder"><option value="">+ another folder…</option>${folderOptions(null)}</select></div>
     <label>Notes<textarea rows="2" data-ch="task-f" data-f="notes" data-id="${t.id}" placeholder="Anything useful">${esc(t.notes||"")}</textarea></label>
     <label>Linked resource<input type="url" value="${esc(t.link||"")}" placeholder="https://…" data-ch="task-f" data-f="link" data-id="${t.id}"></label>
     ${t.link&&safeUrl(t.link)?`<a class="lnk" href="${esc(safeUrl(t.link))}" target="_blank" rel="noopener">Open resource ↗</a>`:""}
@@ -82,6 +84,9 @@ CH["task-f"]=el=>{const f=el.dataset.f;let v=el.value;
     if(f==="folder"){v=resolveCat(v);t.folder=v||null;t.lane=v?laneOf(v):t.lane;if(!v){t.project=null;t.course=null;t.lane=null;}return;}
     t[f]=v||null;
   });};
+CH["also-add"]=el=>{const f=el.value;if(!f)return;const t=tById(el.dataset.id);if(!t)return;if(f===taskFolder(t)){toast("That's already its main folder.");return render();}
+  updTask(t.id,x=>{x.also=[...new Set([...(x.also||[]),f])];},"link folder");toastUndo(`Now also in ${fLabel(f)}. Same task, synced in both.`);};
+ACT["also-del"]=el=>updTask(el.dataset.id,x=>{x.also=(x.also||[]).filter(f=>f!==el.dataset.f);},"unlink folder");
 CH["task-time"]=el=>{const t=tById(el.dataset.id);if(!t)return;const date=t.date||today(),cur=dayBlocks(date).find(x=>x.taskId===t.id);
   if(!el.value.trim()){if(cur){editDay(date,d=>{d.blocks=(d.blocks||[]).filter(x=>x.id!==cur.id);},{label:"task time"});}return;}
   const st=parseTimeStr(el.value);if(st==null){toast("Couldn't read that time. Try 9:30, 930 or 2pm.");return;}
@@ -100,7 +105,7 @@ ACT["task-someday"]=el=>updTask(el.dataset.id,t=>{t.someday=!t.someday;t.inbox=f
 ACT["task-del"]=el=>{update("tasks",s=>{s.items=s.items.filter(x=>x.id!==el.dataset.id);},{label:"delete task"});ui.openTask=null;toastUndo("Task deleted.");};
 
 /* ---------- sidebar ---------- */
-function openCount(fid){const ids=new Set(subtree(fid));return S.tasks.items.filter(t=>!t.done&&!t.someday&&t.kind!=="idea"&&ids.has(taskFolder(t))).length;}
+function openCount(fid){const ids=new Set(subtree(fid));return S.tasks.items.filter(t=>!t.done&&!t.someday&&t.kind!=="idea"&&inFolders(t,ids)).length;}
 function treeRow(f,depth){
   const ch=kids(f.id), exp=!!ui.expanded[f.id], act=ui.route.view==="folder"&&ui.route.id===f.id;
   const n=openCount(f.id), renaming=ui.renaming===f.id;
@@ -161,7 +166,7 @@ ACT["f-delete"]=el=>{const id=el.dataset.id, f=fById(id); if(!f)return;
   const what=[nT&&plural(nT,"open task"),nN&&plural(nN,"note"),nM&&plural(nM,"material"),ids.size>1&&plural(ids.size-1,"subfolder")].filter(Boolean).join(", ");
   confirmBox(`Delete “${f.name}”?`,what?`It contains ${what}. Tasks and notes move to the Inbox; subfolders are deleted. You can undo right after.`:"It's empty.","Delete",()=>{
     batchUndo(["spaces","tasks","materials"],"delete folder");
-    update("tasks",s=>s.items.forEach(t=>{if(ids.has(taskFolder(t))){t.folder=null;t.project=null;t.course=null;t.lane=null;}}),{noUndo:true,render:false});
+    update("tasks",s=>s.items.forEach(t=>{if(t.also)t.also=t.also.filter(f=>!ids.has(f));if(ids.has(taskFolder(t))){t.folder=null;t.project=null;t.course=null;t.lane=null;}}),{noUndo:true,render:false});
     update("materials",s=>{s.items=s.items.filter(m=>!ids.has(m.folder));},{noUndo:true,render:false});
     Object.values(N).forEach(n=>{if(ids.has(n.folder))saveNote(n.id,{folder:null},{noUndo:true});});
     update("spaces",s=>{s.folders=s.folders.filter(x=>!ids.has(x.id));},{noUndo:true});
@@ -180,11 +185,11 @@ function crumbs(id){return fPath(id).map((f,i,a)=>i===a.length-1?`<span>${esc(f.
 function viewFolder(){
   const f=fById(ui.route.id); if(!f||f.archived)return `<div class="page"><p class="empty">This folder doesn't exist anymore. <button class="lnk" data-act="go" data-v="today">Go to Today</button></p></div>`;
   const tab=ui.route.tab||"overview", ids=new Set(subtree(f.id));
-  const nTask=S.tasks.items.filter(t=>!t.done&&!t.someday&&ids.has(taskFolder(t))).length;
+  const nTask=S.tasks.items.filter(t=>!t.done&&!t.someday&&inFolders(t,ids)).length;
   const nNote=Object.values(N).filter(n=>!n.archived&&ids.has(n.folder)).length, nMat=materialsIn(f.id,true).length;
   const plats=platformsFor(f.id);
   const tabs=[["overview","Overview"],["tasks","Tasks"+(nTask?` <small>${nTask}</small>`:"")],["notes","Notes"+(nNote?` <small>${nNote}</small>`:"")],["materials","Materials"+(nMat?` <small>${nMat}</small>`:"")]];
-  const nOpen=S.tasks.items.filter(t=>!t.done&&!t.someday&&t.kind!=="idea"&&ids.has(taskFolder(t))).length, nextDl=allDeadlines().find(d=>d.folder&&ids.has(d.folder)&&d.date>=today());
+  const nOpen=S.tasks.items.filter(t=>!t.done&&!t.someday&&t.kind!=="idea"&&inFolders(t,ids)).length, nextDl=allDeadlines().find(d=>d.folder&&ids.has(d.folder)&&d.date>=today());
   return `<div class="page ws">
     <div class="crumbs">${crumbs(f.id)}</div>
     <header class="hero ws-hero"><div class="ws-h">
@@ -214,7 +219,7 @@ function wsOverview(f){
   if(f.kind==="book")parts.push(widgetBook(f));
   if(f.id==="f-ects")parts.push(widgetEcts(f));
   // next up
-  const open=S.tasks.items.filter(t=>!t.done&&!t.someday&&t.kind!=="idea"&&ids.has(taskFolder(t))).sort((a,b)=>taskRank(a)-taskRank(b));
+  const open=S.tasks.items.filter(t=>!t.done&&!t.someday&&t.kind!=="idea"&&inFolders(t,ids)).sort((a,b)=>taskRank(a)-taskRank(b));
   const projLike=f.kind==="project"||(f.meta&&f.meta.project);
   if(open.length)parts.push(sec("Next up",open.slice(0,5).map(t=>taskRow(t,{folder:taskFolder(t)!==f.id})).join("")+`<input class="ghost add" placeholder="+ Add a task to ${esc(f.name)}" data-enter="ws-add" data-folder="${f.id}" data-fk="ovadd-${f.id}">`,{right:open.length>5?`<button class="lnk" data-act="ws-tab" data-v="tasks">All ${open.length}</button>`:""}));
   else if(!projLike)parts.push(sec("Tasks",`<input class="ghost add" placeholder="+ Add a task to ${esc(f.name)}" data-enter="ws-add" data-folder="${f.id}" data-fk="ovadd-${f.id}">`));
@@ -234,8 +239,8 @@ function wsOverview(f){
 }
 KEY["ws-add"]=el=>{const v=el.value.trim();if(!v)return;const fid=el.dataset.folder,p=parseCapture(v,fid);
   if(p.kind==="note"){const id=createNote(fid,p.text.slice(0,80),"");render();toast(`Note added to ${fLabel(fid)}`,{act:"open-note",label:"Open",data:`data-id="${id}"`});return;}
-  const t=addTask({text:p.text,folder:fid,date:p.date,due:p.due,dur:p.dur,rec:p.rec,kind:p.kind==="idea"?"idea":undefined});
-  if(t)toastUndo(`${p.kind==="idea"?"Idea":"Task"} added to ${fLabel(fid)}${p.date?" · "+fmtLong(p.date):""}${p.due?" · due "+fmt(p.due):""}.`);
+  const t=addTask({text:p.text,folder:fid,date:p.date,due:p.due,dur:p.dur,rec:p.rec,kind:p.kind==="idea"?"idea":undefined,also:p.also?[p.also]:undefined});
+  if(t)toastUndo(`${p.kind==="idea"?"Idea":"Task"} added to ${fLabel(fid)}${p.also?` · also in ${fLabel(p.also)}`:""}${p.date?" · "+fmtLong(p.date):""}${p.due?" · due "+fmt(p.due):""}.`);
   else toast("Couldn't add that. Your data may still be loading; try again in a second.");};
 
 function widgetLane(f,lane){
@@ -412,11 +417,11 @@ ACT["ects-del"]=el=>metaUpd(el.dataset.id,m=>{m.ects=(m.ects||[]).filter(y=>y.id
 /* ---------- workspace: tasks ---------- */
 function wsTasks(f){
   const ids=new Set(subtree(f.id)), view=(f.meta||{}).view||"list";
-  const all=S.tasks.items.filter(t=>ids.has(taskFolder(t))&&t.kind!=="idea");
+  const all=S.tasks.items.filter(t=>inFolders(t,ids)&&t.kind!=="idea");
   const open=all.filter(t=>!t.done&&!t.someday).sort((a,b)=>taskRank(a)-taskRank(b));
   const done=all.filter(t=>t.done).sort((a,b)=>(b.doneAt||"")<(a.doneAt||"")?-1:1).slice(0,8);
   const some=all.filter(t=>t.someday&&!t.done);
-  const ideas=S.tasks.items.filter(t=>t.kind==="idea"&&!t.done&&ids.has(taskFolder(t)));
+  const ideas=S.tasks.items.filter(t=>t.kind==="idea"&&!t.done&&inFolders(t,ids));
   const head=`<div class="toolbar"><input class="cap-inline" placeholder="Add a task… try “outline chapter 3 tomorrow 90m”" data-enter="ws-add" data-folder="${f.id}" data-fk="wst-${f.id}">
     ${seg([["list","List"],["kanban","Board"]],view,"ws-view",`data-id="${f.id}"`)}
     <select data-ch="tpl-apply" data-id="${f.id}" aria-label="Add from template"><option value="">Template…</option>${Object.entries(PLAN_TEMPLATES).map(([k,t])=>`<option value="${k}">${esc(t.name)}</option>`).join("")}</select></div>`;
@@ -424,9 +429,9 @@ function wsTasks(f){
     const cols=[["next","Next",open.filter(t=>!t.date&&t.status!=="waiting")],["sched","Scheduled",open.filter(t=>t.date&&t.status!=="waiting")],["waiting","Waiting",open.filter(t=>t.status==="waiting")],["done","Done",done]];
     return head+`<div class="kanban">${cols.map(([k,l,list])=>`<div class="kcol" data-kcol="${k}"><h4>${l} <small>${list.length}</small></h4>${list.map(t=>taskRow(t,{drag:true,folder:taskFolder(t)!==f.id})).join("")||`<p class="empty sm">Drop here</p>`}</div>`).join("")}</div>`;
   }
-  const groups={}; open.forEach(t=>{const k=taskFolder(t);(groups[k]=groups[k]||[]).push(t);});
+  const groups={}; open.forEach(t=>{const k=ids.has(taskFolder(t))?taskFolder(t):(t.also||[]).find(x=>ids.has(x));(groups[k]=groups[k]||[]).push(t);});
   const order=subtree(f.id).filter(id=>groups[id]);
-  let body=order.map(id=>`${order.length>1||id!==f.id?`<h4 class="grp">${esc(fLabel(id))}</h4>`:""}${groups[id].map(t=>taskRow(t,{folder:false,drag:true})).join("")}`).join("");
+  let body=order.map(id=>`${order.length>1||id!==f.id?`<h4 class="grp">${esc(fLabel(id))}</h4>`:""}${groups[id].map(t=>taskRow(t,{folder:!ids.has(taskFolder(t)),drag:true})).join("")}`).join("");
   if(!open.length)body=`<p class="empty">No open tasks. Type above and press Enter.</p>`;
   return head+body
     +(ideas.length?`<details class="sec"><summary><h3>Ideas <small>${ideas.length}</small></h3></summary>${ideas.map(ideaRow).join("")}</details>`:"")

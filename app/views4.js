@@ -149,6 +149,7 @@ function viewToday(){
         ${pickUp()}
       </div>
     </div>
+    ${hubSection()}
   </div>`;
 }
 function pickUp(){
@@ -302,3 +303,32 @@ function reorderSessions(date,ids){
 ACT["blk-shift"]=el=>{const d=el.dataset.d,id=el.dataset.id,o=movableOrder(d),i=o.indexOf(id),j=i+Number(el.dataset.v);
   if(i<0||j<0||j>=o.length){toast(Number(el.dataset.v)<0?"Already the first movable session.":"Already the last movable session.");return;}
   [o[i],o[j]]=[o[j],o[i]];reorderSessions(d,o);ui.fresh=new Set([id]);render();toastUndo("Order changed, times updated.");};
+
+/* ---------- home: one list of everything open, from every folder ---------- */
+const itemTime=x=>x.createdAt||(x.created&&typeof x.created==="number"?x.created:x.created?parseD(x.created).getTime()+12*3600e3:0);
+function ageLabel(ms){if(!ms)return "a while ago";const d=daysBetween(iso(new Date(ms)),today());return d<=0?"today":d===1?"yesterday":d<7?`${d} days ago`:d<60?`${Math.round(d/7)} wk ago`:new Date(ms).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});}
+function hubItems(){
+  const out=[];
+  S.tasks.items.forEach(t=>{if(t.done||t.someday)return;
+    const type=t.kind==="idea"?"idea":t.rec?"reminder":"task";out.push({type,t,time:itemTime(t)});});
+  Object.values(N).forEach(n=>{if(n.archived)return;out.push({type:"note",n,time:n.created||n.updated||0});});
+  return out;
+}
+function hubSection(){
+  const sort=ui.hubSort||"new", type=ui.hubType||"all", all=hubItems();
+  const count=k=>all.filter(x=>k==="all"||(k==="notes"?x.type==="note"||x.type==="idea":k==="tasks"?x.type==="task":x.type==="reminder")).length;
+  let list=all.filter(x=>type==="all"||(type==="notes"?x.type==="note"||x.type==="idea":type==="tasks"?x.type==="task":x.type==="reminder"));
+  list.sort((a,b)=>sort==="old"?a.time-b.time:b.time-a.time);
+  const lim=ui.hubAll?list.length:12, shown=list.slice(0,lim);
+  const row=x=>x.n?`<div class="task note-row"><span class="nic" aria-hidden="true">${ic("doc","sm")}</span><div class="task-main"><button class="lnk-t" data-act="open-note" data-id="${x.n.id}">${esc(x.n.title||"Untitled note")}</button><div class="task-meta">${x.n.folder?chip(x.n.folder):`<span class="chip" style="--c:var(--faint)">Inbox</span>`}<span class="m">note · added ${ageLabel(x.time)}</span>${stripHtml(x.n.html).trim()?`<span class="m excerpt">${esc(stripHtml(x.n.html).trim().slice(0,70))}</span>`:""}</div></div></div>`
+    :x.type==="idea"?ideaRow(x.t):taskRow(x.t,{age:true});
+  return `<section class="hub"><div class="h2row"><h2>Inbox <span class="muted hub-sub">· everything open, from every folder</span></h2></div>
+    <div class="hub-ctl"><div class="chips">${[["all","All"],["tasks","Tasks"],["reminders","Reminders"],["notes","Notes & ideas"]].map(([k,l])=>`<button class="fchip" data-act="hub-type" data-v="${k}" aria-pressed="${type===k}">${l} <small>${count(k)}</small></button>`).join("")}</div>
+      ${seg([["new","Newest first"],["old","Oldest first"]],sort,"hub-sort")}</div>
+    <div class="hub-list">${shown.map(row).join("")||`<p class="empty">Nothing open here. Nice.</p>`}</div>
+    ${list.length>12?`<button class="lnk" data-act="hub-all">${ui.hubAll?"Show fewer":`Show all ${list.length}`}</button>`:""}
+  </section>`;
+}
+ACT["hub-sort"]=el=>{ui.hubSort=el.dataset.v;saveUi();render();};
+ACT["hub-type"]=el=>{ui.hubType=el.dataset.v;ui.hubAll=false;saveUi();render();};
+ACT["hub-all"]=()=>{ui.hubAll=!ui.hubAll;render();};

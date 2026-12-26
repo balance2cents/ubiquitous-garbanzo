@@ -86,8 +86,8 @@ let N={}; // notes by id
 try{const c=JSON.parse(localStorage.getItem(LS)||"null");if(c)for(const k of KEYS)if(c[k])S[k]=deepMerge(DEFAULTS[k],c[k]);}catch(e){}
 try{N=JSON.parse(localStorage.getItem(LSN)||"{}")||{};}catch(e){N={};}
 const ui={route:{view:"today"},expanded:{},sideOpen:false,armed:null,menu:null,renaming:null,openTask:null,noteId:null,plannerView:"week",plannerDate:null,goalsTab:"goals",reviewWeek:null,aiOpen:false,palOpen:false,syncReport:null,proposal:null,replanOpen:false,customizeOpen:false,timer:null,welcomeBack:false,capFolder:null};
-try{const u=JSON.parse(localStorage.getItem(LSUI)||"null");if(u){Object.assign(ui,{route:u.route||ui.route,expanded:u.expanded||{},plannerView:u.plannerView||"week",goalsTab:u.goalsTab||"goals",timer:u.timer||null,noteId:u.noteId||null});}}catch(e){}
-function saveUi(){try{localStorage.setItem(LSUI,JSON.stringify({route:ui.route,expanded:ui.expanded,plannerView:ui.plannerView,goalsTab:ui.goalsTab,timer:ui.timer,noteId:ui.noteId}));}catch(e){}}
+try{const u=JSON.parse(localStorage.getItem(LSUI)||"null");if(u){Object.assign(ui,{route:u.route||ui.route,expanded:u.expanded||{},plannerView:u.plannerView||"week",goalsTab:u.goalsTab||"goals",timer:u.timer||null,noteId:u.noteId||null,hubSort:u.hubSort||"new",hubType:u.hubType||"all"});}}catch(e){}
+function saveUi(){try{localStorage.setItem(LSUI,JSON.stringify({route:ui.route,expanded:ui.expanded,plannerView:ui.plannerView,goalsTab:ui.goalsTab,timer:ui.timer,noteId:ui.noteId,hubSort:ui.hubSort,hubType:ui.hubType}));}catch(e){}}
 function localSave(){try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}}
 function localSaveNotes(){try{localStorage.setItem(LSN,JSON.stringify(N));}catch(e){}}
 
@@ -348,7 +348,7 @@ function taskRank(t,date){
   return r;
 }
 function addTask(fields,opts){
-  const t=Object.assign({id:"t"+uid(),text:"",done:false,created:today(),pin:null},fields);
+  const t=Object.assign({id:"t"+uid(),text:"",done:false,created:today(),createdAt:Date.now(),pin:null},fields);
   if(!t.text)return null;
   if(!t.lane&&t.folder)t.lane=laneOf(t.folder);
   update("tasks",s=>s.items.push(t),Object.assign({label:"new task"},opts||{}));

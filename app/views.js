@@ -34,6 +34,7 @@ function taskRow(t,o){
   (t.also||[]).filter(x=>fById(x)&&x!==taskFolder(t)&&!(ui.route.view==="folder"&&ui.route.id===x)).forEach(x=>meta.push(`<button class="chip also" style="--c:${fColor(x)}" data-act="go-folder" data-id="${x}" title="Also in ${esc(fPathLabel(x))}">+ ${esc(fLabel(x))}</button>`));
   if(depBlocked(t))meta.push(`<span class="m">waits on “${esc(tById(t.after).text.slice(0,24))}”</span>`);
   if(t.status==="waiting")meta.push(`<span class="m">Waiting</span>`);
+  if(o.age)meta.push(`<span class="m age">added ${ageLabel(itemTime(t))}</span>`);
   return `<div class="task ${t.done?"done":""} ${open?"open":""}" data-tid="${t.id}" draggable="${o.drag?"true":"false"}">
     <button class="ck ${t.done?"on":""}" data-act="task-toggle" data-id="${t.id}" aria-label="${t.done?"Mark not done":"Complete"}"></button>
     <div class="task-main">

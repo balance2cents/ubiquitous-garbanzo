@@ -91,9 +91,10 @@ function parseCapture(raw,ctxFolder){
   m=cut(new RegExp("\\b(?:on\\s+)?"+DATE_RE+"\\b","i"));
   if(m&&!out.date){out.date=parseDateWord(m[1]);}
   // folder
-  const inf=inferFolder(s);
-  if(inf){out.folder=inf.id;out.inferred.push("folder");}
-  else if(ctxFolder)out.folder=ctxFolder;
+  // the folder you're in always wins; keyword guessing only happens without one
+  const inf=ctxFolder?null:inferFolder(s);
+  if(ctxFolder&&fById(ctxFolder))out.folder=ctxFolder;
+  else if(inf){out.folder=inf.id;out.inferred.push("folder");}
   // tidy title
   let t=s.replace(/\s+/g," ").trim();
   t=t.replace(/^(please\s+)?(add|create|save|remind me to|remind me|todo:?|task:?)\s+/i,"");

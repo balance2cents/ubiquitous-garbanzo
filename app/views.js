@@ -216,7 +216,8 @@ function wsOverview(f){
   // next up
   const open=S.tasks.items.filter(t=>!t.done&&!t.someday&&t.kind!=="idea"&&ids.has(taskFolder(t))).sort((a,b)=>taskRank(a)-taskRank(b));
   const projLike=f.kind==="project"||(f.meta&&f.meta.project);
-  if(open.length)parts.push(sec("Next up",open.slice(0,5).map(t=>taskRow(t,{folder:taskFolder(t)!==f.id})).join(""),{right:open.length>5?`<button class="lnk" data-act="ws-tab" data-v="tasks">All ${open.length}</button>`:""}));
+  if(open.length)parts.push(sec("Next up",open.slice(0,5).map(t=>taskRow(t,{folder:taskFolder(t)!==f.id})).join("")+`<input class="ghost add" placeholder="+ Add a task to ${esc(f.name)}" data-enter="ws-add" data-folder="${f.id}" data-fk="ovadd-${f.id}">`,{right:open.length>5?`<button class="lnk" data-act="ws-tab" data-v="tasks">All ${open.length}</button>`:""}));
+  else if(!projLike)parts.push(sec("Tasks",`<input class="ghost add" placeholder="+ Add a task to ${esc(f.name)}" data-enter="ws-add" data-folder="${f.id}" data-fk="ovadd-${f.id}">`));
   else if(projLike)parts.push(sec("Next up",`<p class="warn">No next action. A project without one stalls. <input class="ghost add" placeholder="+ What's the very next physical step?" data-enter="ws-add" data-folder="${f.id}" data-fk="na-${f.id}"></p>`));
   const dls=allDeadlines().filter(d=>d.folder&&ids.has(d.folder)&&d.date>=addDays(today(),-3)).slice(0,6);
   if(dls.length)parts.push(sec("Deadlines",dls.map(d=>dlRow(d)).join("")));
@@ -231,8 +232,11 @@ function wsOverview(f){
   const body=parts.filter(Boolean).join("");
   return body||`<div class="empty-ws"><p>Nothing here yet.</p><input class="cap-inline" placeholder="Add a task to ${esc(f.name)} and press Enter" data-enter="ws-add" data-folder="${f.id}" data-fk="wsadd-${f.id}"><div class="row-btns"><button class="btn sm" data-act="note-new" data-folder="${f.id}">New note</button><button class="btn sm" data-act="ws-tab" data-v="materials">Add a link</button><button class="btn sm" data-act="f-new" data-id="${f.id}">Add subfolder</button></div></div>`;
 }
-KEY["ws-add"]=el=>{const v=el.value.trim();if(!v)return;const p=parseCapture(v,el.dataset.folder);
-  addTask({text:p.text,folder:p.folder||el.dataset.folder,date:p.date,due:p.due,dur:p.dur,rec:p.rec});};
+KEY["ws-add"]=el=>{const v=el.value.trim();if(!v)return;const fid=el.dataset.folder,p=parseCapture(v,fid);
+  if(p.kind==="note"){const id=createNote(fid,p.text.slice(0,80),"");render();toast(`Note added to ${fLabel(fid)}`,{act:"open-note",label:"Open",data:`data-id="${id}"`});return;}
+  const t=addTask({text:p.text,folder:fid,date:p.date,due:p.due,dur:p.dur,rec:p.rec,kind:p.kind==="idea"?"idea":undefined});
+  if(t)toastUndo(`${p.kind==="idea"?"Idea":"Task"} added to ${fLabel(fid)}${p.date?" · "+fmtLong(p.date):""}${p.due?" · due "+fmt(p.due):""}.`);
+  else toast("Couldn't add that. Your data may still be loading; try again in a second.");};
 
 function widgetLane(f,lane){
   const wk=mondayOf(today()), p=getPlan(wk), cfg=S.config.lanes[lane]||{}, m=p.modes[lane]||"maintain";

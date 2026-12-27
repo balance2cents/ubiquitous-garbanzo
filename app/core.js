@@ -303,6 +303,7 @@ function parseTimeStr(s){
 function parseDurStr(s){
   s=String(s||"").trim().toLowerCase().replace(/,/g,"."); if(!s)return null;
   let m=s.match(/^(\d+(?:\.\d+)?)$/); if(m)return Math.round(Number(m[1])<=12&&s.includes(".")?Number(m[1])*60:Number(m[1]));
+  m=s.match(/^(\d+):(\d{2}):(\d{2})$/); if(m)return Number(m[1])*60+Number(m[2])+Number(m[3])/60;
   m=s.match(/^(\d+):(\d{2})$/); if(m)return Number(m[1])*60+Number(m[2]);
   m=s.match(/^(?:(\d+(?:\.\d+)?)\s*h(?:ours?|rs?)?)?\s*(?:(\d+)\s*(?:m|min|mins|minutes?)?)?$/); if(m&&(m[1]||m[2]))return Math.round((Number(m[1]||0))*60+Number(m[2]||0));
   return null;

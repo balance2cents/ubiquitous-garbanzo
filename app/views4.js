@@ -136,7 +136,13 @@ function viewToday(){
           <label>Day<input type="date" id="as-d" value="${t}"></label>
           <label class="chk-l"><input type="checkbox" id="as-lock"> Locked (never moved by replanning)</label></div>
           <div class="row-btns"><button class="btn sm primary" data-act="as-save" data-d="${t}">Add session</button><button class="btn sm" data-act="as-cancel">Cancel</button></div></div>`
-          :`<button class="add-sess" data-act="as-open" data-d="${t}">${ic("plus")} Add session</button>`}
+          :`<div class="add-row"><button class="add-sess" data-act="as-open" data-d="${t}">${ic("plus")} Add session</button><button class="add-sess" data-act="lx-open" data-d="${t}">${ic("check")} Log time already spent</button></div>`}
+        ${ui.lxOpen===t?`<div class="task-detail log-form"><div class="grid2">
+          <label>What did you work on?<input id="lx-x" placeholder="e.g. Accounting Ch 12 exercises" data-enter="lx-save" data-d="${t}" data-fk="lx-x"></label>
+          <label>Type<select id="lx-c">${catOptions(focusF||null,{none:"Choose a type"})}</select></label>
+          <label>Time you worked<input id="lx-t" placeholder="e.g. 45, 1h20 or 1:20:30" data-enter="lx-save" data-d="${t}"></label>
+          <label>Finished at<input id="lx-e" value="${t===today()?minTo(Math.floor(nowMin()/5)*5):"18:00"}" placeholder="e.g. 14:30"></label></div>
+          <div class="row-btns"><button class="btn sm primary" data-act="lx-save" data-d="${t}">Log it</button><button class="btn sm" data-act="lx-cancel">Cancel</button></div></div>`:""}
       </div>
       <div class="col-side">
         <div class="h2row"><h2>Coming up</h2><button class="lnk" data-act="go" data-v="goals">All</button></div>
@@ -190,9 +196,16 @@ function schedBlock(b,date,isNext){
     <div class="sacts">${running?`<button class="btn start running" data-act="timer-stop">■ Stop, done &amp; log <span class="js-timer">${timerClock()}</span></button>${ui.timer.pausedAt?`<button class="btn sm" data-act="timer-resume">${ic("play")} Resume</button>`:`<button class="btn sm" data-act="timer-pause">❚❚ Pause</button>`}<button class="btn xs" data-act="timer-cancel">Discard</button>`
         :!b.done&&date===today()?`<button class="btn ${isNext?"start":"sm"}" data-act="blk-start" data-d="${date}" data-id="${b.id}">${ic("play")} Start</button>`:""}
       ${plats.map(p=>`<a class="btn sm" href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener" data-act="mat-open" data-id="${p.id}">${esc(p.title)} ↗</a>`).join("")}
+      ${!b.done&&!running?`<button class="btn sm" data-act="log-open" data-id="${b.id}">Log time</button>`:""}
       ${!b.done&&!b.locked&&!running?`<button class="btn sm" data-act="blk-postpone" data-d="${date}" data-id="${b.id}">Postpone</button>`:""}
       <button class="ib" data-act="blk-edit" data-id="${b.id}" aria-label="Edit session">⋯</button></div>
+    ${ui.logOpen===b.id&&!b.done?`<div class="task-detail log-form"><div class="grid2">
+      <label>Time you worked<input id="lg-t" value="${b.logged?"":hm(blockMin(b))}" placeholder="e.g. 1h20, 85 or 1:20:30" data-enter="log-save" data-d="${date}" data-id="${b.id}" data-fk="lg-${b.id}"></label>
+      <label class="chk-l"><input type="checkbox" id="lg-done" checked> Finished (tick the session off)</label></div>
+      ${b.logged?`<p class="muted small">Already logged on this session: ${hm(b.logged)}. This adds to it.</p>`:""}
+      <div class="row-btns"><button class="btn sm primary" data-act="log-save" data-d="${date}" data-id="${b.id}">Log it</button><button class="btn sm" data-act="log-cancel">Cancel</button></div></div>`:""}
     ${editing?`<div class="task-detail"><div class="grid2">
+      ${b.done?`<label>Logged time<input value="${b.actualSec?fmtSec(b.actualSec):hm(b.actual||blockMin(b))}" placeholder="e.g. 1h20 or 1:20:30" data-ch="log-edit" data-d="${date}" data-id="${b.id}"></label>`:""}
       <label>Title<input value="${esc(b.label||"")}" placeholder="${esc(blockTitle(b))}" data-ch="blk-f" data-f="label" data-d="${date}" data-id="${b.id}"></label>
       <label>Type<select data-ch="blk-f" data-f="folder" data-d="${date}" data-id="${b.id}">${catOptions(f)}</select></label>
       <label>Start<input inputmode="numeric" value="${b.start}" placeholder="e.g. 9:30 or 2pm" data-ch="blk-f" data-f="start" data-d="${date}" data-id="${b.id}"></label>
@@ -332,3 +345,43 @@ function hubSection(){
 ACT["hub-sort"]=el=>{ui.hubSort=el.dataset.v;saveUi();render();};
 ACT["hub-type"]=el=>{ui.hubType=el.dataset.v;ui.hubAll=false;saveUi();render();};
 ACT["hub-all"]=()=>{ui.hubAll=!ui.hubAll;render();};
+
+/* ---------- manual time logging ---------- */
+const durLabel=min=>Math.abs(min-Math.round(min))<1/120?hm(Math.round(min)):fmtSec(min*60);
+ACT["log-open"]=el=>{ui.logOpen=el.dataset.id;ui.openTask=null;render();setTimeout(()=>{const i=document.getElementById("lg-t");if(i){i.focus();i.select();}},20);};
+ACT["log-cancel"]=()=>{ui.logOpen=null;render();};
+function logSave(el){
+  const d=el.dataset.d,id=el.dataset.id,b=dayBlocks(d).find(x=>x.id===id); if(!b)return;
+  const m=parseDurStr((document.getElementById("lg-t")||{}).value); if(!m||m<=0){toast("Couldn't read that. Try 45, 1h20 or 1:20:30.");return;}
+  if(m>16*60){toast("That's more than 16 hours. Check the number.");return;}
+  const done=(document.getElementById("lg-done")||{}).checked; ui.logOpen=null;
+  if(done){blkComplete(d,id,m,{exact:true});return;}
+  batchUndo(["plan","log"],"log time");
+  editDay(d,x=>{const y=(x.blocks||[]).find(z=>z.id===id);if(y)y.logged=(y.logged||0)+m;},{noUndo:true,render:false});
+  update("log",s=>{const day=s.days[d]||(s.days[d]={});day[b.lane||"other"]=Math.round(((day[b.lane||"other"]||0)+m/60)*10000)/10000;},{noUndo:true});
+  toastUndo(`Logged ${durLabel(m)} on “${blockTitle(b)}”. It stays open.`);
+}
+KEY["log-save"]=logSave; ACT["log-save"]=logSave;
+// correct the time on a finished session (e.g. the timer kept running)
+CH["log-edit"]=el=>{const d=el.dataset.d,id=el.dataset.id,b=dayBlocks(d).find(x=>x.id===id); if(!b||!b.done)return;
+  const m=parseDurStr(el.value); if(m==null||m<0){toast("Couldn't read that. Try 45, 1h20 or 1:20:30.");return render();}
+  const prev=b.actual!=null?b.actual:blockMin(b), diff=m-prev; if(Math.abs(diff)<1/120)return;
+  batchUndo(["plan","log"],"correct logged time");
+  editDay(d,x=>{const y=(x.blocks||[]).find(z=>z.id===id);if(y){y.actual=m;y.actualSec=Math.round(m*60);}},{noUndo:true,render:false});
+  update("log",s=>{const day=s.days[d]||(s.days[d]={});const l=b.lane||"other";day[l]=Math.max(0,Math.round(((day[l]||0)+diff/60)*10000)/10000);},{noUndo:true});
+  toastUndo(`Logged time changed to ${durLabel(m)} (was ${durLabel(prev)}).`);};
+// time spent with no session: becomes a finished session, so it counts in logs, reviews and the exam plan
+ACT["lx-open"]=el=>{ui.lxOpen=el.dataset.d;ui.addSess=null;render();setTimeout(()=>{const i=document.getElementById("lx-x");if(i)i.focus();},20);};
+ACT["lx-cancel"]=()=>{ui.lxOpen=null;render();};
+function lxSave(el){
+  const d=el.dataset.d, g=id=>(document.getElementById(id)||{}), title=(g("lx-x").value||"").trim(), cv=g("lx-c").value;
+  const m=parseDurStr(g("lx-t").value), end=parseTimeStr(g("lx-e").value);
+  if(!title&&!cv){toast("Say what you worked on or pick a type.");return;}
+  if(!m||m<=0){toast("Couldn't read the time. Try 45, 1h20 or 1:20:30.");return;}
+  if(end==null){toast("Couldn't read the finish time. Try 14:30 or 2:30pm.");return;}
+  const f=cv?resolveCat(cv):(parseCapture(title).folder||null), dur=Math.ceil(m), st=Math.max(0,end-dur), lane=(f&&laneOf(f))||"other";
+  batchUndo(["plan","log"],"log time");
+  editDay(d,x=>{(x.blocks||(x.blocks=[])).push({id:"b"+uid(),lane,folder:f,sub:f?courseIdForFolder(f):null,start:minTo(st),end:minTo(st+dur),label:title,done:true,actual:m,actualSec:Math.round(m*60),manual:true});},{noUndo:true,render:false});
+  update("log",s=>{const day=s.days[d]||(s.days[d]={});day[lane]=Math.round(((day[lane]||0)+m/60)*10000)/10000;},{noUndo:true});
+  ui.lxOpen=null;render();toastUndo(`Logged ${durLabel(m)}${f?" of "+fLabel(f):""} (${minTo(st)}–${minTo(end)}).`);}
+KEY["lx-save"]=lxSave; ACT["lx-save"]=lxSave;

@@ -15,6 +15,7 @@ function render(){
   }catch(e){console.error(e);html=`<div class="page"><p class="warn">Something went wrong drawing this view. Your data is safe. <button class="lnk" data-act="go" data-v="today">Go to Today</button></p><pre class="small muted">${esc(e&&e.message)}</pre></div>`;}
   const v=document.getElementById("view"), sy=window.scrollY;
   v.innerHTML=html;
+  novelSync();
   window.scrollTo(0,sy);
   if(r==="planner"&&!ui.plScrolled){const pg=v.querySelector(".pgrid");if(pg){const first=Math.max(0,(8-Math.min(S.prefs.startHour||8,7))*HOUR_PX);pg.scrollTop=first;}ui.plScrolled=true;}
   document.body.dataset.view=r;
@@ -297,6 +298,7 @@ function afterLoad(){
   const last=S.prefs.lastOpen;
   if(last&&daysBetween(last,today())>=7)ui.welcomeBack=daysBetween(last,today());
   if(last!==today())update("prefs",p=>{p.lastOpen=today();},{noUndo:true,render:false});
+  novelFromHash();
   render();
   if(S.calendar.lastSync&&S.calendar.autoRefresh!==false&&Date.now()-S.calendar.lastSync>10*60*1000)calRefresh(false);
 }

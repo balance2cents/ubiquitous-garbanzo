@@ -287,7 +287,7 @@ function parseIcs(text){
 let palQ="", palI=0;
 function palResults(){
   const q=palQ.trim().toLowerCase(), out=[];
-  const cmds=[["Today","go","today"],["Planner","go","planner"],["Goals & Deadlines","go","goals"],["Inbox","go","inbox"],["Weekly review","go","review"],["Analytics","go","analytics"],["Archive","go","archive"],["Settings","go","settings"],["New note in Inbox","note-new",""],["Generate today's plan","gen-plan",""],["Refresh calendar sync","cal-refresh",""],["Rebalance this week","pal-rebalance",""],["Undo last change","undo",""],["Download backup","backup-export",""],["Open AI assistant","ai-toggle",""]];
+  const cmds=[["Today","go","today"],["Planner","go","planner"],["Goals & Deadlines","go","goals"],["Inbox","go","inbox"],["Open Palimpsest (novel)","go-palimpsest",""],["Weekly review","go","review"],["Analytics","go","analytics"],["Archive","go","archive"],["Settings","go","settings"],["New note in Inbox","note-new",""],["Generate today's plan","gen-plan",""],["Refresh calendar sync","cal-refresh",""],["Rebalance this week","pal-rebalance",""],["Undo last change","undo",""],["Download backup","backup-export",""],["Open AI assistant","ai-toggle",""]];
   cmds.forEach(([l,a,v])=>{if(!q||l.toLowerCase().includes(q))out.push({kind:"Command",label:l,act:a,v});});
   if(q){
     FOLD().filter(f=>!f.archived&&f.name.toLowerCase().includes(q)).slice(0,8).forEach(f=>out.push({kind:"Folder",label:f.name,sub:fPathLabel(f.parent),act:"go-folder",id:f.id}));

@@ -190,6 +190,7 @@ function viewFolder(){
   const nNote=Object.values(N).filter(n=>!n.archived&&ids.has(n.folder)).length, nMat=materialsIn(f.id,true).length;
   const plats=platformsFor(f.id);
   const tabs=[["overview","Overview"],["tasks","Tasks"+(nTask?` <small>${nTask}</small>`:"")],["notes","Notes"+(nNote?` <small>${nNote}</small>`:"")],["materials","Materials"+(nMat?` <small>${nMat}</small>`:"")]];
+  if(f.kind==="book"){tabs.splice(1,0,["palimpsest","Palimpsest"]);if(tab==="palimpsest")return viewNovelDesk(f,tabs);}
   const nOpen=S.tasks.items.filter(t=>!t.done&&!t.someday&&t.kind!=="idea"&&inFolders(t,ids)).length, nextDl=allDeadlines().find(d=>d.folder&&ids.has(d.folder)&&d.date>=today());
   return `<div class="page ws">
     <div class="crumbs">${crumbs(f.id)}</div>
@@ -382,7 +383,8 @@ function widgetBook(f){
   let pace="";
   if(c.targetDate&&w<tgt){const weeks=Math.max(1,daysBetween(today(),c.targetDate)/7);pace=`${fmtNum((tgt-w)/weeks)} words/week to reach ${fmtNum(tgt)} by ${fmt(c.targetDate)}`;}
   const e=S.book.entries, last=e[e.length-1];
-  return `<section class="sec"><div class="sec-h"><h3>${esc(c.title||"Novel")}</h3><span class="muted">${last?"last update "+fmt(last.date):"no word count yet"}</span></div>
+  return `<section class="sec nd-cta"><button class="btn primary" data-act="go-palimpsest">Open Palimpsest</button><span class="muted">Write, get feedback, and keep your characters, world and timeline.</span></section>
+  <section class="sec"><div class="sec-h"><h3>${esc(c.title||"Novel")}</h3><span class="muted">${last?"last update "+fmt(last.date):"no word count yet"}</span></div>
     <div class="kv"><span><b>${fmtNum(w)}</b> / ${fmtNum(tgt)} words</span>${bar(w,tgt,"var(--book)")}</div>
     ${pace?`<p class="muted small">${pace}</p>`:""}
     <div class="inline-form"><input type="number" min="0" placeholder="New total word count" id="book-total" data-enter="book-log" data-fk="book-total"><button class="btn sm" data-act="book-log">Log total</button></div>

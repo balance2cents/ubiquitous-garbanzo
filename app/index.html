@@ -712,6 +712,16 @@ body.reordering{user-select:none;cursor:grabbing}
 .lnk-t{font-size:1.02rem;text-align:left;color:var(--ink)}.lnk-t:hover{color:var(--accent)}
 .m.excerpt{max-width:340px;overflow:hidden;text-overflow:ellipsis;font-style:italic}
 .pi.off-focus{opacity:.55}
+
+/* Palimpsest in the Novel folder */
+.nd-cta{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.nd-h{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;padding:2px 0 12px}
+.nd-h .crumbs{margin:0}.nd-h .seg.big{max-width:100%;overflow-x:auto}.nd-h .seg.big button{padding:6px 14px;font-size:.95rem;white-space:nowrap}
+.nd-out{margin-left:auto}
+body.novel-on #view{padding-bottom:0}
+body.novel-on #askc,body.novel-on #fab{display:none}
+#nd-frame{height:100%}
+.nd-wait{padding:40px 24px;color:var(--ink2);display:flex;flex-direction:column;gap:12px;align-items:flex-start}
 </style>
 <aside id="side" aria-label="Navigation"></aside>
 <div id="scrim" data-act="side-close" hidden></div>
@@ -725,6 +735,7 @@ body.reordering{user-select:none;cursor:grabbing}
     
   </header>
   <div id="view"></div>
+  <section id="noveldesk" aria-label="Palimpsest" hidden><div id="nd-frame" title="Palimpsest"><div class="nd-wait"><p id="nd-msg">Opening Palimpsest…</p><a class="btn" href="https://claude.ai/artifact/1TNHADg8T5BAhcPs5SFEcm" target="_blank" rel="noopener">Open Palimpsest on its own ↗</a></div></div></section>
 </main>
 <aside id="ai" hidden aria-label="AI assistant"></aside>
 <div id="pal" hidden></div>
@@ -740,4 +751,5 @@ body.reordering{user-select:none;cursor:grabbing}
 <script src="views3.js"></script>
 <script src="views4.js"></script>
 <script src="views5.js"></script>
+<script src="novel.js"></script>
 <script src="main.js"></script>

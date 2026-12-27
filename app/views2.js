@@ -123,7 +123,17 @@ ACT["hw-pri"]=el=>{const x=allHomework().find(y=>y.key===el.dataset.k&&y.c.id===
   // homework stays in the course list; today's priority links to it
   const f=folderByRef("course",x.c.id);addTask({text:x.i.text,folder:f&&f.id,date:today(),pin:today(),hw:{key:x.key,cid:x.c.id,iid:x.i.id}});};
 CH["daytype"]=el=>update("prefs",p=>{p.dayTypes=p.dayTypes||{};if(el.value===dayTypeAuto(el.dataset.d))delete p.dayTypes[el.dataset.d];else p.dayTypes[el.dataset.d]=el.value;},{label:"day type"});
-CH["day-focus"]=el=>setFocus(el.dataset.d,resolveCat(el.value)||null);
+CH["day-focus"]=el=>{const d=el.dataset.d,f=resolveCat(el.value)||null;setFocus(d,f);if(!f)return;
+  const off=dayBlocks(d).filter(b=>!b.done&&!b.locked&&(b.gen||b.prepId)&&!(ui.timer&&ui.timer.blockId===b.id)&&!(d===today()&&toMin(b.end)<=nowMin())&&!inFocus(blockFolder(b),f));
+  if(off.length)toast(`${plural(off.length,"auto-planned session")} on ${d===today()?"today":fmtLong(d)} ${off.length===1?"isn't":"aren't"} ${fLabel(f)}.`,{act:"focus-swap",label:`Replace with ${fLabel(f)}`,data:`data-d="${d}"`});};
+ACT["focus-swap"]=el=>{const d=el.dataset.d,f=focusFolderOf(d);if(!f)return;
+  const off=dayBlocks(d).filter(b=>!b.done&&!b.locked&&(b.gen||b.prepId)&&!(ui.timer&&ui.timer.blockId===b.id)&&!(d===today()&&toMin(b.end)<=nowMin())&&!inFocus(blockFolder(b),f));
+  batchUndo(["plan","prep","tasks"],"swap to focus");
+  editDay(d,x=>{x.blocks=(x.blocks||[]).filter(b=>!off.some(o=>o.id===b.id));},{noUndo:true,render:false});
+  off.forEach(b=>{if(b.prepId)prepMark(b.prepId,{applied:null});});
+  const UN=UNDO.length; const pr=applyPrepDay(d); if(UNDO.length>UN)UNDO.length=UN; // exam-plan sessions for the focus first
+  const r=generateDayPlan(d,{preset:dayPlan(d).preset||"focus"}); if(UNDO.length>UN)UNDO.length=UN; render(); // then fill the rest; one undo step overall
+  toastUndo(`Removed ${plural(off.length,"off-focus session")} and planned ${fLabel(f)} instead${r.count||pr.n?` (${plural((r.count||0)+(pr.n||0),"session")})`:""}.`);};
 CH["day-preset"]=el=>editDay(el.dataset.d,d=>d.preset=el.value,{label:"day style"});
 function dayCapSet(el){const v=parseDurStr(el.value), d=el.dataset.d; if(v==null){toast("Couldn't read that. Try 3h, 90 or 1h30.");el.value=hm(capacityMin(d));return;}
   update("prefs",p=>{p.dayTypes=p.dayTypes||{};p.dayTypes[d]="custom";p.customCap=p.customCap||{};p.customCap[d]=Math.min(16*60,v);},{label:"time available"});}
@@ -132,7 +142,12 @@ ACT["use-sug"]=el=>setFocus(el.dataset.d||today(),el.dataset.id);
 ACT["day-nav"]=el=>{const v=el.dataset.v,cur=ui.dayView||today();ui.dayView=v==="0"?null:v==="1"?addDays(today(),1):v==="next"?addDays(cur,1):addDays(cur,-1);if(ui.dayView===today())ui.dayView=null;ui.replanOpen=false;render();};
 CH["day-pick"]=el=>{if(!el.value)return;ui.dayView=el.value===today()?null:el.value;render();};
 KEY["day-add"]=el=>{const v=el.value.trim();if(!v)return;const p=parseCapture(v);addTask({text:p.text,folder:p.folder,date:el.dataset.d,dur:p.dur,due:p.due,rec:p.rec});};
-ACT["gen-plan"]=el=>{const d=el.dataset.d||today();const r=generateDayPlan(d,{preset:dayPlan(d).preset||"focus"});toast(r.msg,r.count?{act:"undo",label:"Undo"}:null);};
+ACT["gen-plan"]=el=>{const d=el.dataset.d||today();
+  // use the exam prep plan's sessions for this day's focus first, then fill the rest
+  const UN=UNDO.length, pr=(typeof applyPrepDay==="function"&&Object.keys(S.prep.days||{}).length)?applyPrepDay(d):{n:0};
+  const r=generateDayPlan(d,{preset:dayPlan(d).preset||"focus"}); if(pr.n&&UNDO.length>UN+1)UNDO.splice(UN+1);
+  if(pr.n&&ui.genNote&&ui.genNote.date===d){ui.genNote.text=`Added ${plural(pr.n,"session")} from your exam prep plan. `+(r.count?ui.genNote.text:"");ui.genNote.ok=true;ui.genNote.noTasks=r.count?ui.genNote.noTasks:false;render();}
+  toast(pr.n?`Added ${plural(pr.n+r.count,"session")}${pr.skipped?` · ${pr.skipped} plan sessions for other subjects left out`:""}.`:r.msg,(r.count||pr.n)?{act:"undo",label:"Undo"}:null);};
 
 /* ---------- replan ---------- */
 function replanPanel(date){
@@ -174,9 +189,11 @@ function plannerGrid(days){
   const y=m=>(m-sh*60)/60*HOUR_PX;
   const dls=allDeadlines();
   const hours=[];for(let i=sh;i<=eh;i++)hours.push(`<div class="hr" style="top:${(i-sh)*HOUR_PX}px">${pad(i)}:00</div>`);
+  let maxTop=0;
   const cols=days.map(d=>{
     const evs=eventsOn(d), cap=capacityMin(d), pl=plannedMin(d), dt=dayType(d), ff=focusFolderOf(d);
     const top=[...dls.filter(x=>x.date===d).map(x=>`<div class="ad ${x.official?"dl":"soft"}" title="${esc(x.title)}">${x.official?"⚑ ":"◇ "}${esc(x.title)}</div>`),...evs.filter(e=>e.allDay).map(e=>`<div class="ad ev">${esc(evTitle(e))}</div>`),...S.tasks.items.filter(x=>!x.done&&!x.someday&&x.date===d&&!dayBlocks(d).some(b=>b.taskId===x.id)).map(x=>`<div class="ad tk titem" data-drag-task="${x.id}" title="${esc(x.text)} · drag into the day to give it a time">☐ ${esc(x.text)}</div>`)].join("");
+    maxTop=Math.max(maxTop,(top.match(/class="ad /g)||[]).length);
     const blocks=dayBlocks(d); const busy=busyIntervals(d,{blocks:false});
     const items=[];
     evs.filter(e=>!e.allDay).forEach(e=>items.push(`<div class="g ev ${e.blocking?"":"info"}" style="top:${y(e.s)}px;height:${Math.max(14,y(e.e)-y(e.s))}px" title="${esc((evTitle(e))+" · "+minTo(e.s)+"–"+minTo(e.e)+" · "+e.calName)}"><b>${esc(evTitle(e))}</b><span>${minTo(e.s)}–${minTo(e.e)}</span></div>`));
@@ -189,10 +206,11 @@ function plannerGrid(days){
       <div class="ph"><button class="phd" data-act="pl-day" data-d="${d}"><b>${DOW[dow(d)]}</b> ${parseD(d).getDate()}</button>
         <select class="ftag" data-ch="day-focus" data-d="${d}" aria-label="Focus for ${fmtLong(d)}" style="--c:${ff?fColor(ff):"var(--faint)"}">${catOptions(ff,{none:"+ focus"})}</select>
         <span class="cap ${pl>cap*1.1&&cap?"over":""}" title="${DAYTYPES[dt]||"Custom"}">${hm(pl)} / ${hm(cap)}</span></div>
-      <div class="pad">${top}</div>
+      <div class="pad" style="height:var(--padh)">${top}</div>
       <div class="pbody" data-day="${d}" style="height:${H}px">${items.join("")}${nowL}</div></div>`;
   }).join("");
-  return `<div class="pgrid ${days.length===1?"one":""}" style="--sh:${sh}"><div class="hours"><div class="ph"></div><div class="pad"></div><div class="hbody" style="height:${H}px">${hours.join("")}</div></div>${cols}</div>
+  const padH=Math.max(28,Math.min(4,maxTop)*21+8);
+  return `<div class="pgrid ${days.length===1?"one":""}" style="--sh:${sh};--padh:${padH}px"><div class="hours"><div class="ph"></div><div class="pad" style="height:var(--padh)"></div><div class="hbody" style="height:${H}px">${hours.join("")}</div></div>${cols}</div>
     ${ui.slotNew?slotPopover():""}`;
 }
 ACT["pl-day"]=el=>{ui.plannerView="day";ui.plannerDate=el.dataset.d;saveUi();render();};

@@ -401,7 +401,7 @@ function generateDayPlan(date,o){
   const fillers=studyFillers(folder); let k=0;
   while(folder&&preset!=="admin"&&remaining>=45&&k<4){const dur=Math.min(maxS,remaining);if(!tryPlace({label:fillers[k%fillers.length],folder,lane:laneOf(folder),filler:true},dur))break;k++;}
   // one short maintenance item from another active lane
-  if(preset==="focus"&&folder&&remaining>=20&&(o.maintenance!==false)){
+  if(false){ // removed: a day with a focus gets only that focus
     const other=S.tasks.items.filter(t=>!t.done&&!t.someday&&t.kind!=="idea"&&taskLane(t)!==laneOf(folder)&&modeOf(taskLane(t),date)!=="pause"&&taskDur(t)<=30&&!placed.some(p=>p.taskId===t.id)).sort((a,b)=>taskRank(a,date)-taskRank(b,date))[0];
     if(other)tryPlace({taskId:other.id,label:other.text,lane:taskLane(other),folder:taskFolder(other)},Math.min(30,taskDur(other)));
   }

@@ -168,22 +168,27 @@ ACT["prep-del"]=el=>update("prep",p=>{p.days[el.dataset.d]=(p.days[el.dataset.d]
 ACT["prep-clear"]=()=>confirmBox("Delete the exam prep plan?","Sessions already on your schedule stay there. You can undo right after.","Delete",()=>{update("prep",p=>{p.days={};p.advice="";p.created=null;},{label:"delete prep plan"});toastUndo("Plan deleted.");});
 
 /* ---------- apply a day's plan to the schedule ---------- */
-function applyPrepDay(date){
-  const list=(S.prep.days[date]||[]).filter(x=>!x.applied&&!x.done); if(!list.length)return {n:0,left:0};
+// does a folder belong to the day's focus? ("School (general)" covers every course)
+function inFocus(fid,focus){if(!focus)return true;if(!fid)return false;return subtree(focus).includes(fid);}
+function applyPrepDay(date,opts){
+  const focus=focusFolderOf(date), all=(S.prep.days[date]||[]).filter(x=>!x.applied&&!x.done);
+  const list=opts&&opts.all?all:all.filter(x=>inFocus(x.folder,focus)), skipped=all.length-list.length;
+  if(!list.length)return {n:0,left:0,skipped,focus};
   const placed=[], left=[];
   list.forEach(x=>{const slot=findSlot(date,x.min,{extra:placed.map(p=>({s:p.s,e:p.e+15}))});
     if(slot){placed.push({x,s:slot.s,e:slot.s+x.min});}else left.push(x);});
-  if(!placed.length)return {n:0,left:left.length};
+  if(!placed.length)return {n:0,left:left.length,skipped,focus};
   batchUndo(["plan","prep"],"apply prep plan");
   editDay(date,d=>{const bl=d.blocks||(d.blocks=[]);placed.forEach(p=>{p.bid="b"+uid();bl.push({id:p.bid,prepId:p.x.id,lane:(p.x.folder&&laneOf(p.x.folder))||"school",folder:p.x.folder,sub:p.x.folder?courseIdForFolder(p.x.folder):null,start:minTo(p.s),end:minTo(p.e),label:p.x.title});});
     const top=placed[0].x.folder; if(top&&!d.focusFolder){d.focusFolder=top;d.focus=laneOf(top);d.focusSub=courseIdForFolder(top);}},{noUndo:true,render:false});
   update("prep",pp=>{placed.forEach(p=>{const it=(pp.days[date]||[]).find(y=>y.id===p.x.id);if(it)it.applied=p.bid;});},{noUndo:true,render:false});
   ui.fresh=new Set(placed.map(p=>p.bid));
-  return {n:placed.length,left:left.length};
+  return {n:placed.length,left:left.length,skipped,focus};
 }
-ACT["prep-apply"]=el=>{const d=el.dataset.d;const r=applyPrepDay(d);render();
-  if(!r.n)toast(r.left?"No free slot left that day. Free up time or shorten sessions.":"Nothing left to apply.");
-  else toastUndo(`Added ${plural(r.n,"session")} to ${d===today()?"today":fmtLong(d)}${r.left?` · ${r.left} didn't fit`:""}.`);};
+ACT["prep-apply"]=el=>{const d=el.dataset.d;const r=applyPrepDay(d,{all:el.dataset.all==="1"});render();
+  const sk=r.skipped?` · ${r.skipped} for other subjects left out (focus: ${fLabel(r.focus)})`:"";
+  if(!r.n)toast(r.skipped&&!r.left?`Today's focus is ${fLabel(r.focus)}, and none of the remaining plan sessions are for it.`:r.left?"No free slot left that day. Free up time or shorten sessions.":"Nothing left to apply.",r.skipped?{act:"prep-apply",label:"Add them anyway",data:`data-d="${d}" data-all="1"`}:null);
+  else toast(`Added ${plural(r.n,"session")} to ${d===today()?"today":fmtLong(d)}${r.left?` · ${r.left} didn't fit`:""}${sk}.`,r.skipped?{act:"prep-apply",label:"Add the others too",data:`data-d="${d}" data-all="1"`}:{act:"undo",label:"Undo"});};
 // keep the plan in sync when sessions are finished, reopened or removed
 function prepMark(prepId,fields){if(!prepId)return;update("prep",p=>{Object.values(p.days||{}).forEach(l=>(l||[]).forEach(x=>{if(x.id===prepId)Object.assign(x,fields);}));},{noUndo:true,render:false});}
 
@@ -194,8 +199,10 @@ function prepTodayCard(t){
   const list=S.prep.days[t]||[], open=list.filter(x=>!x.applied&&!x.done), slipped=t===today()?prepItems().filter(x=>x.date<today()&&!x.done).length:0;
   if(!list.length&&!slipped)return "";
   return `<div class="prep-card"><div class="pc-h"><span class="eyebrow">Exam prep plan · ${t===today()?"today":fmtLong(t)}</span><button class="lnk" data-act="prep-open">Full plan</button></div>
-    ${list.map(x=>`<div class="pi ${x.done?"done":""}"><span class="fdot" style="background:${x.folder?fColor(x.folder):"var(--faint)"}"></span><span class="pi-t">${esc(x.title)}</span><span class="muted small">${hm(x.min)}${x.done?" · done":x.applied?" · on schedule":""}</span></div>`).join("")}
-    <div class="row-btns">${open.length?`<button class="btn primary" data-act="prep-apply" data-d="${t}">Apply to my day</button>`:list.length?`<span class="muted small">All of ${t===today()?"today":"this day"}'s sessions are on the schedule.</span>`:""}${slipped?`<span class="muted small">${plural(slipped,"earlier session")} not done.</span><button class="btn sm" data-act="prep-rebuild">Rebuild from today</button>`:""}</div></div>`;
+    ${list.map(x=>{const off=!inFocus(x.folder,focusFolderOf(t));return `<div class="pi ${x.done?"done":""} ${off&&!x.applied&&!x.done?"off-focus":""}"><span class="fdot" style="background:${x.folder?fColor(x.folder):"var(--faint)"}"></span><span class="pi-t">${esc(x.title)}</span><span class="muted small">${hm(x.min)}${x.done?" · done":x.applied?" · on schedule":off?" · not today's focus":""}</span></div>`;}).join("")}
+    <div class="row-btns">${open.length?`${(()=>{const f=focusFolderOf(t),mine=open.filter(x=>inFocus(x.folder,f)),other=open.length-mine.length;
+      return mine.length?`<button class="btn primary" data-act="prep-apply" data-d="${t}">Apply ${f?esc(fLabel(f))+" sessions":"to my day"}</button>${other?`<button class="btn sm" data-act="prep-apply" data-d="${t}" data-all="1">Apply all ${open.length}</button>`:""}`
+        :`<span class="muted small">None of the open sessions match today's focus (${esc(fLabel(f))}).</span><button class="btn sm" data-act="prep-apply" data-d="${t}" data-all="1">Apply them anyway</button>`;})()}`:list.length?`<span class="muted small">All of ${t===today()?"today":"this day"}'s sessions are on the schedule.</span>`:""}${slipped?`<span class="muted small">${plural(slipped,"earlier session")} not done.</span><button class="btn sm" data-act="prep-rebuild">Rebuild from today</button>`:""}</div></div>`;
 }
 function prepWidget(fids){
   if(!Object.keys(S.prep.days||{}).length){const ex=upcomingExams().filter(e=>e.folder&&fids.has(e.folder));return ex.length?`<section class="sec"><div class="sec-h"><h3>Exam prep plan</h3></div><p class="muted">No plan yet. <button class="lnk" data-act="prep-open">Build one</button>: a few questions per exam, then a day-by-day plan.</p></section>`:"";}

@@ -304,7 +304,7 @@ select.inline{border:0;background:transparent;padding:0 2px;color:var(--ink2);fo
 .is-today .phd b{color:var(--warn)}
 .ftag{font-size:.72rem;padding:1px 4px;border-radius:5px;border:0;background:color-mix(in srgb,var(--c) 14%,transparent);max-width:100%}
 .cap{font:500 .68rem var(--mono);color:var(--muted)}.cap.over{color:var(--warn)}
-.pad{min-height:26px;padding:2px 3px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
+.pad{box-sizing:border-box;overflow-y:auto;scrollbar-width:none;padding:2px 3px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:2px}
 .ad{font-size:.7rem;padding:1px 5px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ad.dl{background:var(--warn-bg);color:var(--warn);font-weight:600}.ad.soft{color:var(--muted);border:1px dashed var(--line2)}.ad.ev{background:var(--bg2)}
 .pbody,.hbody{position:relative;background-image:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px 44px)}
@@ -711,6 +711,7 @@ body.reordering{user-select:none;cursor:grabbing}
 .note-row .nic{color:var(--muted);margin-top:3px;width:18px;display:grid;place-items:center}
 .lnk-t{font-size:1.02rem;text-align:left;color:var(--ink)}.lnk-t:hover{color:var(--accent)}
 .m.excerpt{max-width:340px;overflow:hidden;text-overflow:ellipsis;font-style:italic}
+.pi.off-focus{opacity:.55}
 </style>
 <aside id="side" aria-label="Navigation"></aside>
 <div id="scrim" data-act="side-close" hidden></div>

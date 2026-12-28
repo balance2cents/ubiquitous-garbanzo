@@ -737,6 +737,16 @@ body.novel-on #askc,body.novel-on #fab{display:none}
 .qk-tg{font-size:.76rem;padding:3px 8px;border-radius:14px;border:1px solid var(--line2);color:var(--muted);white-space:nowrap}
 .qk-tg.on{background:color-mix(in srgb,var(--school) 14%,transparent);border-color:color-mix(in srgb,var(--school) 40%,transparent);color:var(--school)}
 .qk-today{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:-4px 0 14px}.qk-today .eyebrow{margin-right:4px}
+
+.pin-mat{position:relative;display:flex;align-items:center}
+.pin-mat a.nv{text-decoration:none;color:var(--ink)}
+.pin-mat .nv{flex:1;min-width:0}.pin-mat .nv span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pin-mat .ext{margin-left:auto;color:var(--muted);font-size:.8rem}
+.pin-mat .unpin{position:absolute;right:4px;opacity:0;background:var(--bg2)}
+.pin-mat:hover .unpin,.pin-mat:focus-within .unpin{opacity:1}
+.qk-row{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.qk-pin{opacity:.35;font-size:.85rem;filter:grayscale(1)}.qk-pin.on{opacity:1;filter:none}.qk-pin:hover{opacity:.8}
+@media (max-width:760px){.pin-mat .unpin{opacity:1}}
 </style>
 <aside id="side" aria-label="Navigation"></aside>
 <div id="scrim" data-act="side-close" hidden></div>

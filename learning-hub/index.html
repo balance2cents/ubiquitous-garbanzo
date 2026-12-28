@@ -1,4 +1,5 @@
 <title>The Commonplace</title>
+<meta name="claude:search" content="A personal study hub that turns online lecture courses and academic papers into study notes, quizzes, applied cases and a spaced-repetition review deck. Courses and papers sit on shelves by subject, like a library catalog. Each lesson has a highlighter, an AI tutor, AI-checked case answers and fields to apply the ideas to your own life. Similar to a flashcard app or a learning management system.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="A personal study hub for Great Courses lectures: notes, quizzes, AI-checked cases, a tutor, a highlighter and spaced review.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -221,6 +222,9 @@ textarea:focus{outline:2px solid var(--accent);outline-offset:0;border-color:tra
 .tchip{border:1px solid var(--line-strong);background:var(--paper);color:var(--ink);border-radius:99px;padding:5px 11px;font-size:13px}
 .tchip small{font:11px/1 var(--f-mono);margin-left:6px;opacity:.75}
 .tchip.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.apq{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.apq label{font-size:14.5px;font-weight:600;line-height:1.45}
+.apq textarea.ans{min-height:90px}
 .glance{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:22px;display:grid;gap:14px;box-shadow:var(--shadow)}
 .glance .g2{display:grid;grid-template-columns:1fr 1fr;gap:14px 22px}
 @media (max-width:720px){.glance .g2{grid-template-columns:1fr}}
@@ -569,21 +573,25 @@ function bookMarkdown(course){
   let out=`# ${course.title} — my commonplace book\n${course.professor}\n\n`;
   course.lectures.forEach(l=>{const k=lk(course.id,l.n);const s=state.lectures[k]||{};const hl=state.highlights[k]||[];const ai=state.aiTerms[k]||[];
     const ca=s.caseAns||{};const hasCase=Object.values(ca).some(x=>x&&x.trim());
-    if(!hl.length&&!ai.length&&!(s.notes||'').trim()&&!hasCase)return;
+    const ap=s.applyAns||{};const hasAp=Object.values(ap).some(x=>x&&x.trim());
+    if(!hl.length&&!ai.length&&!(s.notes||'').trim()&&!hasCase&&!hasAp)return;
     out+=`## ${UNIT(course.id)} ${l.n}: ${l.title}\n\n`;
     if(hl.length)out+='Highlights:\n'+hl.map(h=>'> '+h.text).join('\n')+'\n\n';
     if(ai.length)out+='My terms:\n'+ai.map(t=>`- **${t.term}**: ${t.definition}`).join('\n')+'\n\n';
     if((s.notes||'').trim())out+='Notes:\n'+s.notes.trim()+'\n\n';
+    if(hasAp){out+='Apply it to my life:\n';l.apply.forEach((q,i)=>{if((ap[i]||'').trim())out+=`Q: ${q}\nA: ${ap[i].trim()}\n`});out+='\n'}
     if(hasCase){out+=`Case — ${l.case.title}:\n`;l.case.questions.forEach((q,i)=>{if((ca[i]||'').trim())out+=`Q: ${q.q}\nA: ${ca[i].trim()}\n`});out+='\n'}
   });return out}
 function renderBook(host,course){
   const md0=bookMarkdown(course);const parts=[];
   course.lectures.forEach(l=>{const k=lk(course.id,l.n);const s=state.lectures[k]||{};const hl=state.highlights[k]||[];const ai=state.aiTerms[k]||[];
-    if(!hl.length&&!ai.length&&!(s.notes||'').trim())return;
+    const ap=s.applyAns||{};const apItems=l.apply.map((q,i)=>[q,(ap[i]||'').trim()]).filter(x=>x[1]);
+    if(!hl.length&&!ai.length&&!(s.notes||'').trim()&&!apItems.length)return;
     parts.push(`<section><div class="eyebrow">${UNIT(course.id)} ${l.n}</div><h3><a href="#lec-${course.id}-${l.n}" style="color:inherit;text-decoration:none">${esc(l.title)}</a></h3>
       ${hl.map(h=>`<div class="hlitem">${esc(h.text)}</div>`).join('')}
       ${ai.map(t=>`<div class="small"><b>${esc(t.term)}</b>: ${esc(t.definition)} <span class="badge ai">AI</span></div>`).join('')}
-      ${(s.notes||'').trim()?`<div class="note" style="margin-top:8px">${esc(s.notes.trim())}</div>`:''}</section>`)});
+      ${(s.notes||'').trim()?`<div class="note" style="margin-top:8px">${esc(s.notes.trim())}</div>`:''}
+      ${apItems.map(([q,a])=>`<div class="small" style="margin-top:8px"><b>${esc(q)}</b><div class="note">${esc(a)}</div></div>`).join('')}</section>`)});
   host.innerHTML=`<p class="muted" style="max-width:66ch">Everything you highlighted, defined and wrote, in one place. A commonplace book was how Renaissance readers made ideas stick: copy what struck you, in your own hand, and reread it.</p>
     <div class="row" style="margin-bottom:16px"><button class="btn" id="bk-copy">Copy as Markdown</button>${downloadsApi?'<button class="btn" id="bk-dl">Save as .md file</button>':''}</div><div id="bk-fallback"></div>
     <div class="book">${parts.join('')||'<p class="empty">Nothing yet. Highlight passages, define terms and take notes in any lecture and they collect here.</p>'}</div>`;
@@ -721,8 +729,7 @@ function renderRead(host,course,lec){
     <article class="reading" id="reading">
       <div class="tip">Select any text to <b>highlight</b> it, ask for an <b>AI definition</b>, have the tutor <b>explain</b> it, or send it to your notes. Dotted words are course terms; hover or tap them.</div>
       ${lec.sections.map((sec,i)=>`<section data-sec="${i}"><h3>${esc(sec.h)}</h3>${sec.html}</section>`).join('')}
-      <div class="box" style="margin-top:10px"><h4>Apply it to your life</h4><ul>${lec.apply.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>
-        <div class="row" style="margin-top:8px"><button class="btn small" id="apply-notes">Answer these in my notes</button></div></div>
+      ${applyHtml(lec,s,'ar')}
       <div class="row" style="margin-top:22px">${s.read?'<span class="badge good">Marked as read</span><button class="btn small ghost" id="unread">Undo</button>':'<button class="btn primary" id="markread">Mark as read · add terms to review</button>'}
         <button class="btn" data-goto="quiz">Take the quiz →</button></div>
     </article>
@@ -738,7 +745,7 @@ function renderRead(host,course,lec){
   $$('[data-goto]',host).forEach(b=>b.onclick=()=>{lectureTab=b.dataset.goto;render();window.scrollTo(0,0)});
   const mr=$('#markread');if(mr)mr.onclick=()=>{s.read=true;unlockLectureCards(cid,lec);markActivity();save();refreshChrome();toast(`${lec.terms.length} terms added to your review deck`);render()};
   const ur=$('#unread');if(ur)ur.onclick=()=>{s.read=false;save();render()};
-  $('#apply-notes').onclick=()=>{appendNote(cid,lec.n,lec.apply.map(a=>'» '+a+'\n').join('\n'));lectureTab='notes';render()};
+  bindApply(host,s,'ar');
   $$('[data-ti]',host).forEach(b=>b.onclick=()=>{const t=lec.terms[+b.dataset.ti];showPop(b,t.term,t.def,t.type==='person'?'Person':'Concept')});
   $$('[data-ai]',host).forEach(b=>b.onclick=()=>{const t=ai.find(x=>x.term===b.dataset.ai);showPop(b,t.term,t.definition,'Defined by AI, not the course',()=>removeAiTerm(cid,lec.n,t.term))});
   reading.addEventListener('mouseup',()=>setTimeout(()=>onSelect(course,lec),10));
@@ -753,7 +760,7 @@ function renderRead(host,course,lec){
 // Wrap the first occurrence of `text` inside `root` (may span several text nodes).
 function wrapText(root,text,tag,cls,data,skipSel){
   if(!root||!text)return false;
-  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest(skipSel||'.tip,h3,button')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest(skipSel||'.tip,h3,button,textarea,.apply')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
   const nodes=[];let full='',nd;while((nd=walker.nextNode())){nodes.push({n:nd,start:full.length});full+=nd.nodeValue}
   const norm=s=>s.replace(/\s+/g,' ');
   let idx=full.indexOf(text);
@@ -771,7 +778,7 @@ function decorateTerms(root,lec,ai){
   items.sort((a,b)=>b.term.length-a.term.length);
   items.forEach(it=>{const variants=[it.term,it.term.replace(/\s*\(.*\)\s*/,''),it.term.split(' and ')[0],it.term.replace(/ (analysis|strategy)$/i,'')].filter((v,i,a)=>v&&a.indexOf(v)===i);
     for(const v of variants){const re=new RegExp('(?<![\\p{L}\\p{N}])'+v.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}\\p{N}])','iu');
-      const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest('.term,.tip,h3,button,mark')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+      const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest('.term,.tip,h3,button,mark,textarea,.apply')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
       let nd,done=false;while((nd=walker.nextNode())){const m=re.exec(nd.nodeValue);if(m){const mid=m.index?nd.splitText(m.index):nd;mid.splitText(m[0].length);
         const sp=document.createElement('span');sp.className=it.cls;sp.tabIndex=0;Object.assign(sp.dataset,it.data);mid.parentNode.insertBefore(sp,mid);sp.appendChild(mid);done=true;break}}
       if(done)break}})
@@ -791,6 +798,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closePops()});
 window.addEventListener('scroll',()=>{if(popEl&&popEl.classList.contains('pop'))closePops()},{passive:true});
 
 function onSelect(course,lec){
+  const ae=document.activeElement;if(ae&&/^(TEXTAREA|INPUT)$/.test(ae.tagName))return;
   const sel=window.getSelection();if(!sel||sel.isCollapsed)return;
   const text=sel.toString().replace(/\s+/g,' ').trim();if(text.length<2)return;
   const reading=$('#reading');const range=sel.getRangeAt(0);if(!reading||!reading.contains(range.commonAncestorContainer))return;
@@ -891,13 +899,23 @@ Under 200 words. Credit valid ideas that differ from the reference.`;
   finally{btn.disabled=false;btn.textContent='Check again'}
 }
 
+function applyHtml(lec,s,pfx){const a=s.applyAns||{};
+  return `<section class="box apply" style="margin-top:18px"><h4>Apply it to your life</h4>
+    <p class="small muted" style="margin:0 0 10px">Your answers save automatically and also appear in My notes and your commonplace book.</p>
+    ${lec.apply.map((q,i)=>`<div class="apq"><label for="${pfx}-${lec.n}-${i}">${esc(q)}</label>
+      <textarea class="ans" id="${pfx}-${lec.n}-${i}" data-ap="${i}" placeholder="Write about your own situation…">${esc(a[i]||'')}</textarea></div>`).join('')}
+    <div class="row"><span class="saved" data-apsv></span></div></section>`}
+function bindApply(host,s,pfx){const sv=$('[data-apsv]',host);let t;
+  $$('textarea[data-ap]',host).forEach(ta=>{if(!ta.id.startsWith(pfx+'-'))return;ta.addEventListener('input',()=>{(s.applyAns||(s.applyAns={}))[ta.dataset.ap]=ta.value;if(sv)sv.textContent='Saving…';clearTimeout(t);t=setTimeout(()=>{save();if(sv)sv.textContent='Saved'},600)})})}
 function renderNotes(host,course,lec){
   const s=L(course.id,lec.n);
   host.innerHTML=`<div style="max-width:780px"><p class="muted">Write it back in your own words. Explaining it without looking is the single best test of whether you understood it. Notes save automatically and show up in your commonplace book.</p>
     <label class="eyebrow" for="nt-${lec.n}">Notes · ${UNIT(course.id)} ${lec.n}</label>
     <textarea class="notes" id="nt-${lec.n}" placeholder="Three things I'd tell a friend about this lecture…">${esc(s.notes||'')}</textarea>
-    <div class="row" style="margin-top:8px"><span class="saved" id="nsv"></span>${sampleApi?'<button class="btn small" id="nquiz">Have the tutor quiz me on my notes</button>':''}</div></div>`;
-  const ta=$('textarea',host);let t;ta.addEventListener('input',()=>{s.notes=ta.value;$('#nsv').textContent='Saving…';clearTimeout(t);t=setTimeout(()=>{save();$('#nsv').textContent='Saved'},600)});
+    <div class="row" style="margin-top:8px"><span class="saved" id="nsv"></span>${sampleApi?'<button class="btn small" id="nquiz">Have the tutor quiz me on my notes</button>':''}</div>
+    ${applyHtml(lec,s,'an')}</div>`;
+  bindApply(host,s,'an');
+  const ta=$('#nt-'+lec.n,host);let t;ta.addEventListener('input',()=>{s.notes=ta.value;$('#nsv').textContent='Saving…';clearTimeout(t);t=setTimeout(()=>{save();$('#nsv').textContent='Saved'},600)});
   const nq=$('#nquiz');if(nq)nq.onclick=()=>Tutor.ask('Here are my notes on this lecture. Point out anything I got wrong or left out compared with the lecture, then ask me 3 short questions, one at a time.\n\n'+(ta.value.trim()||'(I have no notes yet. Just quiz me.)'));
 }
 

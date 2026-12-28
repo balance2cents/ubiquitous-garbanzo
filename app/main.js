@@ -136,12 +136,16 @@ document.addEventListener("dragend",()=>{dragData=null;document.querySelectorAll
 let pd=null;
 const snap=m=>Math.round(m/15)*15;
 function colAt(x,y){const els=document.elementsFromPoint(x,y);return els.map(e=>e.closest&&e.closest(".pbody")).find(Boolean)||null;}
+function wlGroupAt(x,y){const els=document.elementsFromPoint(x,y);return els.map(e=>e.closest&&e.closest(".wl-g[data-wlday]")).find(Boolean)||null;}
 function minAtY(body,clientY){const r=body.getBoundingClientRect();const sh=Math.min(S.prefs.startHour||8,7);return snap(sh*60+(clientY-r.top)/HOUR_PX*60);}
 document.addEventListener("pointerdown",ev=>{
   if(ev.button!==0)return;
   const grip=ev.target.closest(".grip");
   if(grip){const row=grip.closest(".srow");const rows=[...document.querySelectorAll(".srow[data-mv]")];
     pd={mode:"reorder",row,id:row.dataset.mv,date:row.dataset.d,y0:ev.clientY,sy0:window.scrollY,rows,moved:false};ev.preventDefault();row.setPointerCapture&&row.setPointerCapture(ev.pointerId);return;}
+  const wli=ev.target.closest(".wl-item.mv");
+  if(wli&&!ev.target.closest("button,select,a,input")){if(ev.pointerType!=="mouse"&&!ev.target.closest(".wl-grip"))return;
+    pd={mode:"wlmove",el:wli,kind:wli.dataset.wlb?"blk":"task",id:wli.dataset.wlb||wli.dataset.wlt,date:wli.dataset.d,x0:ev.clientX,y0:ev.clientY,moved:false};ev.preventDefault();return;}
   const rs=ev.target.closest(".g.blk .rs"), blk=ev.target.closest(".g.blk"), tray=ev.target.closest(".titem"), body=ev.target.closest(".pbody");
   if(rs&&blk){pd={mode:"resize",el:blk,id:blk.dataset.blk,date:blk.dataset.d,y0:ev.clientY,h0:blk.offsetHeight};ev.preventDefault();blk.setPointerCapture(ev.pointerId);return;}
   if(blk&&!blk.classList.contains("locked")&&!blk.classList.contains("done")){const r=blk.getBoundingClientRect();pd={mode:"move",el:blk,id:blk.dataset.blk,date:blk.dataset.d,x0:ev.clientX,y0:ev.clientY,offY:ev.clientY-r.top,moved:false};return;}
@@ -158,6 +162,13 @@ document.addEventListener("pointermove",ev=>{
     for(let i=0;i<others.length;i++){const r=others[i].getBoundingClientRect();if(ev.clientY<r.top+r.height/2){idx=i;break;}}
     pd.idx=idx;others.forEach((r,i)=>{r.classList.toggle("ins-before",i===idx);r.classList.toggle("ins-after",idx===others.length&&i===others.length-1);});
     return;}
+  if(pd.mode==="wlmove"){if(!pd.moved&&Math.hypot(ev.clientX-pd.x0,ev.clientY-pd.y0)<5)return;ev.preventDefault();
+    if(!pd.moved){pd.moved=true;pd.el.classList.add("dragging");document.body.classList.add("wl-dragging");
+      const g=document.createElement("div");g.className="ghost-drag";g.textContent=(pd.el.querySelector(".wl-x")||pd.el).textContent;document.body.appendChild(g);pd.ghost=g;}
+    pd.ghost.style.left=ev.clientX+10+"px";pd.ghost.style.top=ev.clientY+10+"px";
+    if(ev.clientY<70)window.scrollBy(0,-12);else if(ev.clientY>window.innerHeight-70)window.scrollBy(0,12);
+    const g=wlGroupAt(ev.clientX,ev.clientY);document.querySelectorAll(".wl-g.hover").forEach(x=>{if(x!==g)x.classList.remove("hover");});
+    if(g&&g.dataset.wlday!==pd.date)g.classList.add("hover");return;}
   if(pd.mode==="resize"){const h=Math.max(16,pd.h0+ev.clientY-pd.y0);pd.el.style.height=h+"px";return;}
   if(pd.mode==="move"||pd.mode==="tray"){
     if(!pd.moved&&Math.hypot(ev.clientX-pd.x0,ev.clientY-pd.y0)<5)return;
@@ -173,6 +184,10 @@ document.addEventListener("pointermove",ev=>{
 document.addEventListener("pointerup",ev=>{
   if(!pd)return; const p=pd; pd=null;
   document.querySelectorAll(".pbody.hover").forEach(x=>x.classList.remove("hover"));
+  if(p.mode==="wlmove"){if(p.ghost)p.ghost.remove();document.body.classList.remove("wl-dragging");document.querySelectorAll(".wl-g.hover").forEach(x=>x.classList.remove("hover"));p.el.classList.remove("dragging");
+    if(!p.moved)return;const g=wlGroupAt(ev.clientX,ev.clientY);
+    if(!g||g.dataset.wlday===p.date){render();return;}
+    wlMoveTo(p.kind,p.id,p.date,g.dataset.wlday);return;}
   if(p.mode==="reorder"){document.body.classList.remove("reordering");document.querySelectorAll(".ins-before,.ins-after").forEach(x=>x.classList.remove("ins-before","ins-after"));
     if(!p.moved||p.idx==null){p.row.style.transform="";p.row.classList.remove("dragging");return;}
     const ids=p.rows.map(r=>r.dataset.mv).filter(x=>x!==p.id);ids.splice(p.idx,0,p.id);

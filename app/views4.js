@@ -249,17 +249,55 @@ function weekList(wk){
     const d=addDays(wk,i), ff=focusFolderOf(d), cap=capacityMin(d), pl=plannedMin(d), hol=holidayOn(d), dt=dayType(d);
     const off=(cap===0||dt==="rest")&&!pl, isSel=sel.includes(d), dls=allDeadlines().filter(x=>x.date===d&&x.official);
     const label=hol&&!ff?`<span class="wl-fixed">${ic("lock")} ${esc(hol.title)}</span>`:dt==="rest"&&!ff?`<span class="wl-fixed"><span class="pdot" style="background:var(--faint)"></span> Rest day</span>`:"";
-    return `<div class="wl-row ${isSel?"sel":""} ${d===today()?"is-today":""}">
+    const items=wlItems(d), open=wlIsOpen(d), n=items.filter(x=>x.kind!=="ev").length;
+    return `<div class="wl-g ${open?"open":""} ${d<today()?"past":""}" data-wlday="${d}"><div class="wl-row ${isSel?"sel":""} ${d===today()?"is-today":""}">
       <button class="wl-day" data-act="swap-sel" data-d="${d}" aria-pressed="${isSel}" ${d<today()?"disabled title=\"Past days can't be swapped\"":"title=\"Select to swap focus with another day\""}><b>${DOW[i]} ${parseD(d).getDate()}</b>${d===today()?`<small>today</small>`:""}</button>
       <div class="wl-focus">${label}<span class="wl-sel ${label?"under":""}"><span class="pdot" style="background:${ff?fColor(ff):"var(--line2)"}"></span><select data-ch="day-focus" data-d="${d}" aria-label="Focus for ${fmtLong(d)}">${catOptions(ff,{none:label?"Add a focus":"No focus"})}</select>${ic("chev")}</span>
         ${dls.length?`<small class="wl-dl">⚑ ${dls.map(x=>esc(x.title)).join(" · ")}</small>`:""}</div>
       <button class="wl-pl ${pl>cap*1.1&&cap?"over":""}" data-act="wl-open" data-d="${d}" title="Open this day">${off?"Off":pl?hm(pl):`<span class="muted">${hm(cap)} free</span>`}</button>
-    </div>`;}).join("");
+      <button class="wl-tg" data-act="wl-tg" data-d="${d}" aria-expanded="${open}" aria-label="${open?"Collapse":"Expand"} ${fmtLong(d)}">${n?`<span class="wl-n">${n}</span>`:""}${ic("chev")}</button>
+    </div>${open?wlList(d,items):""}</div>`;}).join("");
   return `<div class="wl-wrap ${sel.length?"has-panel":""}">
-    <div class="wl"><div class="h2row"><h2>${mondayOf(today())===wk?"This week":"Week of "+fmt(wk)}</h2><span class="muted small">Select two days to swap their focus</span></div>
-      <div class="wl-head"><span>Day</span><span>Focus</span><span>Planned</span></div>${rows}</div>
+    <div class="wl"><div class="h2row"><h2>${mondayOf(today())===wk?"This week":"Week of "+fmt(wk)}</h2><span class="muted small">Tap a day to swap focus · open a day and drag its items onto another day</span><button class="btn xs wl-all" data-act="wl-all">${ui.wlAll?"Collapse all":"Expand all"}</button></div>
+      <div class="wl-head"><span>Day</span><span>Focus</span><span>Planned</span><span></span></div>${rows}</div>
     ${sel.length?swapPanel(sel):""}
   </div>`;
+}
+function wlIsOpen(d){const o=ui.wlOpen||{};return o[d]!=null?o[d]:!!ui.wlAll;}
+function wlMovable(b){return !b.done&&!b.locked&&!(ui.timer&&ui.timer.blockId===b.id);}
+function wlItems(d){
+  const out=[], blocks=dayBlocks(d), linked=new Set(blocks.map(b=>b.taskId).filter(Boolean));
+  eventsOn(d).filter(e=>!e.allDay).forEach(e=>out.push({kind:"ev",s:e.s,e}));
+  blocks.forEach(b=>out.push({kind:"blk",s:toMin(b.start),b}));
+  S.tasks.items.filter(t=>t.date===d&&!t.done&&!t.archived&&!linked.has(t.id)).forEach(t=>out.push({kind:"task",s:t.time?toMin(t.time):24*60,t}));
+  return out.sort((a,b)=>a.s-b.s);
+}
+function wlList(d,items){
+  if(!items.length)return `<div class="wl-items"><p class="wl-empty muted small">Nothing planned. Drop a session or task here.</p></div>`;
+  return `<div class="wl-items">${items.map(x=>{
+    if(x.kind==="ev"){const e=x.e;return `<div class="wl-item ev" title="Calendar event: read-only here"><span class="wl-grip off" aria-hidden="true">${ic("lock")}</span><span class="wl-t">${minTo(e.s)}</span><span class="wl-x">${esc(e.title||"Event")}</span><small>${hm(e.e-e.s)}</small></div>`;}
+    if(x.kind==="blk"){const b=x.b,f=blockFolder(b),mv=wlMovable(b);
+      return `<div class="wl-item ${mv?"mv":""} ${b.done?"done":""}" ${mv?`data-wlb="${b.id}" data-d="${d}"`:""} style="--c:${f?fColor(f):`var(--${b.lane||"other"})`}" title="${mv?"Drag onto another day":b.done?"Done sessions stay where they happened":"Locked"}">${mv?`<span class="wl-grip" aria-hidden="true">⋮⋮</span>`:`<span class="wl-grip off" aria-hidden="true">${b.done?"✓":ic("lock")}</span>`}<span class="wl-t">${b.start}</span><span class="wl-x">${esc(blockTitle(b))}</span><small>${hm(blockMin(b))}</small></div>`;}
+    const t=x.t,f=taskFolder(t);
+    return `<div class="wl-item mv task" data-wlt="${t.id}" data-d="${d}" style="--c:${f?fColor(f):"var(--faint)"}" title="Drag onto another day"><span class="wl-grip" aria-hidden="true">⋮⋮</span><span class="wl-t">${t.time?esc(t.time):"task"}</span><span class="wl-x">${esc(t.text)}</span><small>${t.dur?hm(t.dur):""}</small></div>`;
+  }).join("")}</div>`;
+}
+ACT["wl-tg"]=el=>{const d=el.dataset.d;ui.wlOpen=Object.assign({},ui.wlOpen||{});ui.wlOpen[d]=!wlIsOpen(d);render();};
+ACT["wl-all"]=()=>{ui.wlAll=!ui.wlAll;ui.wlOpen={};saveUi();render();};
+// drop a week-list item onto another day: a session keeps its time if that's free there, else takes the first free slot
+function wlMoveTo(kind,id,from,to){
+  if(!to||from===to)return;
+  if(to<today()){toast("Can't plan into the past. Pick today or later.");return;}
+  ui.wlOpen=Object.assign({},ui.wlOpen||{},{[to]:true});
+  if(kind==="blk"){const b=dayBlocks(from).find(x=>x.id===id);if(!b||!wlMovable(b))return;
+    const dur=blockMin(b);let st=toMin(b.start),note;
+    const clash=busyIntervals(to,{exclude:x=>x.id===id}).some(x=>x.s<st+dur&&x.e>st)||(to===today()&&st<nowMin());
+    if(!clash)note=` at ${minTo(st)}`;
+    else{const ex=x=>x.id===id,sl=findSlot(to,dur,{after:st,exclude:ex})||findSlot(to,dur,{exclude:ex});if(sl){st=sl.s;note=` at ${minTo(st)}, the nearest free slot`;}else note=` at ${minTo(st)}. Heads up: it overlaps something there`;}
+    ui.fresh=new Set([id]);moveBlock(from,id,to,st);toastUndo(`Moved “${blockTitle(b)}” to ${fmtLong(to)}${note}.`);return;}
+  const t=tById(id);if(!t)return;
+  update("tasks",s=>{const x=s.items.find(y=>y.id===id);if(x)x.date=to;},{label:"move task"});
+  toastUndo(`Moved “${t.text}” to ${fmtLong(to)}.`);
 }
 ACT["swap-sel"]=el=>{const d=el.dataset.d;let s=(ui.swapSel||[]).slice();if(s.includes(d))s=s.filter(x=>x!==d);else{s.push(d);if(s.length>2)s=s.slice(-2);}ui.swapSel=s;render();};
 ACT["wl-open"]=el=>{ui.dayView=el.dataset.d===today()?null:el.dataset.d;go({view:"today"});};

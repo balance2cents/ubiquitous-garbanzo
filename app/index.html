@@ -570,7 +570,7 @@ h1.big{font:500 3.6rem/1 var(--serif);letter-spacing:-.025em}
 .wl-wrap{display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
 .wl-wrap.has-panel{grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr)}
 .wl .h2row h2{font-size:2.4rem}
-.wl-head,.wl-row{display:grid;grid-template-columns:150px minmax(0,1fr) 120px;align-items:center;gap:12px}
+.wl-head,.wl-row{display:grid;grid-template-columns:150px minmax(0,1fr) 110px 52px;align-items:center;gap:12px}
 .wl-head{font-size:.95rem;color:var(--ink2);padding:8px 12px;border-bottom:1px solid var(--line)}
 .wl-row{padding:14px 12px;border-bottom:1px solid var(--line);border-radius:0}
 .wl-row.sel{background:var(--accent-bg);border-radius:8px;border-bottom-color:transparent}
@@ -587,6 +587,33 @@ h1.big{font:500 3.6rem/1 var(--serif);letter-spacing:-.025em}
 .wl-dl{color:var(--warn);font-size:.8rem}
 .wl-pl{text-align:left;font-size:1.1rem;font-variant-numeric:tabular-nums}
 .wl-pl.over{color:var(--warn)}
+.wl-g{border-bottom:1px solid var(--line);border-radius:8px;transition:background .12s,box-shadow .12s}
+.wl-g .wl-row{border-bottom:0}
+.wl-g.hover{background:var(--accent-bg);box-shadow:inset 0 0 0 2px var(--accent)}
+.wl-g.past .wl-row{opacity:.8}
+body.wl-dragging .wl-g.past{opacity:.45}
+body.wl-dragging,body.wl-dragging *{cursor:grabbing!important;user-select:none}
+.wl-tg{display:inline-flex;align-items:center;justify-content:flex-end;gap:4px;color:var(--muted);padding:6px 2px;border-radius:6px}
+.wl-tg:hover{color:var(--ink)}
+.wl-tg .ic{width:16px;height:16px;transition:transform .15s}
+.wl-g.open .wl-tg .ic{transform:rotate(180deg)}
+.wl-n{font-size:.75rem;min-width:18px;padding:1px 5px;border-radius:9px;background:var(--line);color:var(--ink2);text-align:center;font-variant-numeric:tabular-nums}
+.wl-items{display:flex;flex-direction:column;gap:4px;padding:0 12px 14px 174px}
+.wl-item{display:grid;grid-template-columns:18px 44px minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 10px 6px 8px;border-radius:7px;background:var(--card,transparent);border:1px solid var(--line);border-left:3px solid var(--c,var(--line2));font-size:.92rem}
+.wl-item.mv{cursor:grab}
+.wl-item.mv:hover{border-color:var(--line2);border-left-color:var(--c)}
+.wl-item.dragging{opacity:.35}
+.wl-item.done{opacity:.55}.wl-item.done .wl-x{text-decoration:line-through}
+.wl-item.ev{border-style:dashed;border-left:3px solid var(--line2);color:var(--muted);background:transparent}
+.wl-item.task .wl-t{font-size:.72rem;text-transform:uppercase;letter-spacing:.04em}
+.wl-grip{color:var(--faint);font-size:.85rem;letter-spacing:-2px;touch-action:none;text-align:center;line-height:1}
+.wl-grip .ic{width:12px;height:12px}
+.wl-item.mv .wl-grip{cursor:grab;color:var(--muted)}
+.wl-t{color:var(--muted);font-variant-numeric:tabular-nums;font-size:.85rem}
+.wl-x{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wl-item small{color:var(--muted);font-size:.8rem;font-variant-numeric:tabular-nums}
+.wl-empty{padding:6px 2px;margin:0}
+.wl .h2row{flex-wrap:wrap;gap:8px 14px}.wl-all{margin-left:auto}
 .swap{border-left:1px solid var(--line);padding-left:28px;align-self:start;position:sticky;top:70px}
 .sw-h{display:flex;justify-content:space-between;align-items:flex-start}
 .sw-h h2{font:500 2.1rem/1.1 var(--serif);letter-spacing:-.02em}
@@ -608,7 +635,7 @@ h1.big{font:500 3.6rem/1 var(--serif);letter-spacing:-.025em}
   .hero-r{width:100%;justify-content:space-between}.corner{align-items:flex-start}
   .cu{grid-template-columns:60px 1fr}.cu .risk{grid-column:2;justify-self:start}
   .stime{font-size:.98rem}
-  .wl-head,.wl-row{grid-template-columns:72px minmax(0,1fr) 64px;gap:8px}.wl-day{font-size:1rem}.wl-sel select,.wl-pl,.wl-fixed{font-size:.98rem}
+  .wl-head,.wl-row{grid-template-columns:72px minmax(0,1fr) 58px 40px;gap:8px}.wl-items{padding:0 4px 12px 4px}.wl-item{grid-template-columns:22px 40px minmax(0,1fr) auto;padding:8px 8px 8px 4px}.wl-grip{font-size:1rem;padding:4px 0}.wl-day{font-size:1rem}.wl-sel select,.wl-pl,.wl-fixed{font-size:.98rem}
   .seg.big button{padding:7px 12px;font-size:.92rem}.ic-seg span{display:none}
   #askc{right:18px;bottom:84px;padding:8px 12px}
   body[data-view="today"] #top .capwrap{visibility:visible}

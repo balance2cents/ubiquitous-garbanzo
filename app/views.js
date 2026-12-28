@@ -114,7 +114,7 @@ function treeRow(f,depth){
     ${ch.length?`<button class="tw" data-act="tree-toggle" data-id="${f.id}" aria-label="${exp?"Collapse":"Expand"}" aria-expanded="${exp}">${exp?"▾":"▸"}</button>`:`<span class="tw"></span>`}
     ${renaming?`<input class="ren" value="${esc(f.name)}" data-enter="rename-save" data-ch="rename-save" data-id="${f.id}" data-fk="ren-${f.id}">`
       :`<button class="tl" data-act="go-folder" data-id="${f.id}">${depth===0&&!f.icon?`<span class="fi top">${ic("folder")}</span>`:`<span class="fi" style="color:${fColor(f)}">${esc(f.icon||"●")}</span>`}<span class="fn">${esc(f.name)}</span>${n?`<span class="cnt">${n}</span>`:""}</button>`}
-    ${f.kind==="course"&&!renaming?platformsFor(f.id).slice(0,1).map(p=>`<a class="ib plat-ib" href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener" data-act="mat-open" data-id="${p.id}" title="Open ${esc(p.title)}" aria-label="Open ${esc(p.title)}">◎</a>`).join(""):""}
+    ${!renaming?quickLinks(f.id).slice(0,1).map(p=>`<a class="ib plat-ib" href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener" data-act="mat-open" data-id="${p.id}" title="Open ${esc(p.title)}" aria-label="Open ${esc(p.title)}">◎</a>`).join(""):""}
     <button class="ib more" data-act="menu" data-id="${f.id}" aria-label="Folder options">⋯</button>
   </div>`;
   if(ui.menu===f.id)html+=folderMenu(f);
@@ -235,7 +235,8 @@ function wsOverview(f){
   const mats=materialsIn(f.id,true).filter(m=>m.pinned||m.folder===f.id).slice(0,6);
   if(mats.length)parts.push(sec("Materials",mats.map(matRow).join("")));
   const ch=kids(f.id);
-  if(ch.length)parts.push(sec("Inside",`<div class="chips">${ch.map(c=>{const n=openCount(c.id);return `<button class="fchip" data-act="go-folder" data-id="${c.id}"><span style="color:${fColor(c)}">${esc(c.icon||"●")}</span>${esc(c.name)}${n?` <small>${n}</small>`:""}</button>`;}).join("")}<button class="fchip ghost" data-act="f-new" data-id="${f.id}">+ Folder</button></div>`));
+  const insideKids=f.kind==="semester"?ch.filter(c=>c.kind!=="course"):ch;
+  if(insideKids.length||f.kind!=="semester")parts.push(sec("Inside",`<div class="hwgrid">${insideKids.map(quickCard).join("")}<button class="qcard add" data-act="f-new" data-id="${f.id}">+ Folder</button></div>`));
   const body=parts.filter(Boolean).join("");
   return body||`<div class="empty-ws"><p>Nothing here yet.</p><input class="cap-inline" placeholder="Add a task to ${esc(f.name)} and press Enter" data-enter="ws-add" data-folder="${f.id}" data-fk="wsadd-${f.id}"><div class="row-btns"><button class="btn sm" data-act="note-new" data-folder="${f.id}">New note</button><button class="btn sm" data-act="ws-tab" data-v="materials">Add a link</button><button class="btn sm" data-act="f-new" data-id="${f.id}">Add subfolder</button></div></div>`;
 }
@@ -268,7 +269,7 @@ function widgetSemester(f){
   const cur=semWeekNow();
   const grid=courses.length?`<div class="hwgrid">${courses.map(c=>{const co=courseById(c.ref);if(!co)return "";const d=((S.school.weeks["S"+cur]||{})[co.id])||{};const pl=platformsFor(c.id);const nHw=openHomework(co.id).length;
     return `<div class="hwc"><div class="hwc-h"><button class="lnk b" data-act="go-folder" data-id="${c.id}">${esc(co.name)}</button>${nHw?`<span class="m">${nHw} hw</span>`:""}</div>
-      ${pl.length?`<div class="row-btns tight">${pl.map(p=>`<a class="btn xs plat" href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener" data-act="mat-open" data-id="${p.id}">◎ ${esc(p.title)} ↗</a>`).join("")}</div>`:`<button class="lnk small" data-act="go-folder" data-id="${c.id}" data-tab="materials">+ Add study platform</button>`}
+      ${quickBar(c.id)}
       ${inSem?`<div class="checks">${[["c","Class"],["r","Review"],["h","Homework"]].map(([k,l])=>`<button data-act="school-check" data-c="${co.id}" data-f="${k}" aria-pressed="${!!d[k]}"><span class="ck sm ${d[k]?"on":""}"></span>${l}</button>`).join("")}</div>`:""}</div>`;}).join("")}</div>`:"";
   return `<section class="sec"><div class="sec-h"><h3>${inSem?`Week ${n} of ${si.weeks}`:n<1?`Starts ${fmt(si.start)||"—"}`:"Lecture weeks are over"}</h3><span class="muted">${si.examStart?`Exams ${fmt(si.examStart)} – ${fmt(si.examEnd)}`:""}</span></div>
     ${grid}
@@ -510,7 +511,7 @@ const MAT_ICON={platform:"◎",artifact:"✦",notion:"N",doc:"▤",pdf:"⎙",vid
 function matRow(m){
   const u=safeUrl(m.url);
   return `<div class="mat"><span class="mi">${MAT_ICON[m.type]||"↗"}</span><div class="task-main">${u?`<a href="${esc(u)}" target="_blank" rel="noopener" data-act="mat-open" data-id="${m.id}">${esc(m.title||u)}</a>`:esc(m.title)}<div class="task-meta"><span class="m">${esc((MAT_TYPES.find(x=>x[0]===m.type)||[0,"Link"])[1])}</span>${m.note?`<span class="m">${esc(m.note)}</span>`:""}</div></div>
-    <button class="ib" data-act="mat-pin" data-id="${m.id}" title="${m.pinned?"Unpin":"Pin"}">${m.pinned?"★":"☆"}</button><button class="ib" data-act="mat-edit" data-id="${m.id}" aria-label="Edit">⋯</button></div>
+    <button class="qk-tg ${isQuick(m)?"on":""}" data-act="mat-quick" data-id="${m.id}" aria-pressed="${isQuick(m)}" title="${isQuick(m)?"Shown in quick access. Click to hide.":"Add to quick access"}">◎ Quick access</button><button class="ib" data-act="mat-pin" data-id="${m.id}" title="${m.pinned?"Unpin":"Pin"}">${m.pinned?"★":"☆"}</button><button class="ib" data-act="mat-edit" data-id="${m.id}" aria-label="Edit">⋯</button></div>
     ${ui.openTask==="m-"+m.id?`<div class="task-detail"><div class="grid2"><label>Title<input value="${esc(m.title)}" data-ch="mat-f" data-f="title" data-id="${m.id}"></label><label>Type<select data-ch="mat-f" data-f="type" data-id="${m.id}">${MAT_TYPES.map(([v,l])=>`<option value="${v}" ${m.type===v?"selected":""}>${l}</option>`).join("")}</select></label><label>Link<input value="${esc(m.url)}" data-ch="mat-f" data-f="url" data-id="${m.id}"></label><label>Note<input value="${esc(m.note||"")}" data-ch="mat-f" data-f="note" data-id="${m.id}"></label><label>Folder<select data-ch="mat-f" data-f="folder" data-id="${m.id}">${folderOptions(m.folder)}</select></label></div><div class="row-btns"><button class="btn sm" data-act="mat-archive" data-id="${m.id}">Archive</button></div></div>`:""}`;
 }
 function wsMaterials(f){
@@ -562,3 +563,24 @@ function dlRow(d,o){
   </div>`;
 }
 ACT["dl-done"]=el=>{const d=allDeadlines({done:true}).find(x=>x.src===el.dataset.src&&String(x.id)===el.dataset.id);markDeadline(el.dataset.src,el.dataset.id,d?!d.done:true);toastUndo(d&&!d.done?"Marked as met.":"Marked as open.");};
+
+/* ---------- quick access cards (all folders) ---------- */
+function quickBar(fid){
+  const q=quickLinks(fid), all=S.materials.items.filter(m=>m.folder===fid&&!m.archived&&safeUrl(m.url));
+  return `<div class="qk">${q.map(m=>`<a class="btn xs plat" href="${esc(safeUrl(m.url))}" target="_blank" rel="noopener" data-act="mat-open" data-id="${m.id}" title="${esc(m.note||m.url)}">◎ ${esc(m.title)} ↗</a>`).join("")}
+    <button class="qk-btn" data-act="qk-add" data-id="${fid}" title="Add a quick link">+ link</button>${all.length?`<button class="qk-btn" data-act="qk-edit" data-id="${fid}" title="Choose which links show here" aria-expanded="${ui.qkEdit===fid}">${q.length?"Edit":"Choose"}</button>`:""}</div>
+    ${ui.qkAdd===fid?`<div class="qk-form"><input placeholder="Paste a link, then a name (optional)" data-enter="qk-save" data-id="${fid}" data-fk="qk-${fid}"><button class="btn xs" data-act="qk-cancel">Cancel</button></div>`:""}
+    ${ui.qkEdit===fid?`<div class="qk-ed"><span class="pq-l">Show in quick access</span>${all.map(m=>`<label class="chk-l"><input type="checkbox" ${isQuick(m)?"checked":""} data-ch="qk-tg" data-id="${m.id}"> ${esc(m.title)} <small class="muted">${esc((MAT_TYPES.find(x=>x[0]===m.type)||[0,"Link"])[1])}</small></label>`).join("")}<button class="lnk" data-act="go-folder" data-id="${fid}" data-tab="materials">All materials →</button></div>`:""}`;
+}
+function quickCard(c){const n=openCount(c.id);
+  return `<div class="hwc qcard"><div class="hwc-h"><button class="lnk b" data-act="go-folder" data-id="${c.id}"><span style="color:${fColor(c)}">${esc(c.icon||"●")}</span> ${esc(c.name)}</button>${n?`<span class="m">${n} open</span>`:""}</div>${quickBar(c.id)}</div>`;}
+ACT["qk-add"]=el=>{ui.qkAdd=ui.qkAdd===el.dataset.id?null:el.dataset.id;ui.qkEdit=null;render();setTimeout(()=>{const i=document.querySelector(`[data-fk="qk-${el.dataset.id}"]`);if(i)i.focus();},20);};
+ACT["qk-cancel"]=()=>{ui.qkAdd=null;render();};
+ACT["qk-edit"]=el=>{ui.qkEdit=ui.qkEdit===el.dataset.id?null:el.dataset.id;ui.qkAdd=null;render();};
+KEY["qk-save"]=el=>{const v=el.value.trim();const m=v.match(/https:\/\/\S+/);if(!m){toast("Paste a link that starts with https://");return;}
+  const url=m[0],title=v.replace(url,"").trim()||url.replace(/^https:\/\/(www\.)?/,"").split(/[/?#]/)[0];
+  update("materials",s=>s.items.push({id:"m"+uid(),folder:el.dataset.id,url,title,type:inferType(url),quick:true,pinned:false,added:today()}),{label:"quick link"});
+  ui.qkAdd=null;render();toastUndo(`Added “${title}” to quick access in ${fLabel(el.dataset.id)}. Rename it in the Materials tab.`);};
+function setQuick(id,on){update("materials",s=>{const m=s.items.find(x=>x.id===id);if(m)m.quick=on;},{label:"quick access"});}
+CH["qk-tg"]=el=>setQuick(el.dataset.id,el.checked);
+ACT["mat-quick"]=el=>{const m=S.materials.items.find(x=>x.id===el.dataset.id);if(m){setQuick(m.id,!isQuick(m));toast(isQuick(m)?`“${m.title}” is in quick access.`:`“${m.title}” removed from quick access.`);}};

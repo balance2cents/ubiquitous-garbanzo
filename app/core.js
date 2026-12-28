@@ -419,11 +419,11 @@ function markDeadline(src,id,val){
 
 /* ---------- materials, recents ---------- */
 function materialsIn(folderId,deep){const ids=new Set(deep?subtree(folderId):[folderId]);return S.materials.items.filter(m=>ids.has(m.folder)&&!m.archived);}
-function platformsFor(folderId){
-  const p=fPath(folderId).map(f=>f.id).reverse(), out=[];
-  for(const id of p){S.materials.items.filter(m=>m.folder===id&&m.type==="platform"&&!m.archived).forEach(m=>out.push(m));if(out.length)break;}
-  return out;
-}
+// Quick access: any material can be pinned for fast access; learning platforms are on by default
+const isQuick=m=>m.quick!==undefined?!!m.quick:m.type==="platform";
+function quickLinks(fid){return S.materials.items.filter(m=>m.folder===fid&&!m.archived&&isQuick(m)&&safeUrl(m.url)).sort((a,b)=>(a.qorder||0)-(b.qorder||0));}
+// nearest folder up the path that has quick links (used for sessions, headers, focus)
+function platformsFor(folderId){for(const f of fPath(folderId).reverse()){const q=quickLinks(f.id);if(q.length)return q;}return [];}
 function inferType(url){
   if(/claude\.ai\/(code\/)?artifact/.test(url))return "artifact";
   if(/notion\.(so|site)|app\.notion\.com/.test(url))return "notion";

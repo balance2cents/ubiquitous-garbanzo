@@ -119,6 +119,7 @@ function viewToday(){
       <button class="btn sm primary" data-act="gen-plan" data-d="${t}">${isT?"Generate plan":rel===1?"Plan tomorrow":"Plan "+fmtLong(t)}</button>
       ${sug?`<span class="sug">Suggested: <b>${esc(fLabel(sug.folder))}</b> <span class="muted">· ${esc(sug.why)}</span> <button class="btn xs" data-act="use-sug" data-id="${sug.folder}" data-d="${t}">Use</button></span>`:""}
     </div>
+    ${focusF&&platformsFor(focusF).length?`<div class="qk-today"><span class="eyebrow">Quick access</span>${platformsFor(focusF).map(m=>`<a class="btn sm plat" href="${esc(safeUrl(m.url))}" target="_blank" rel="noopener" data-act="mat-open" data-id="${m.id}">◎ ${esc(m.title)} ↗</a>`).join("")}</div>`:""}
     ${ui.replanOpen&&isT?`<section class="sec notice">${replanPanel(t)}</section>`:""}
     ${planned>cap*1.15&&cap>0?`<p class="warn">Planned ${hm(planned)} against ${hm(cap)} of realistic focus time. Trim or replan.</p>`:""}
     <div class="addbar">${ic("plus")}<input placeholder="Add a task, note or idea…${isT?"":" (goes on "+esc(rel===1?"tomorrow":fmtLong(t))+")"}" data-enter="day-cap-add" data-d="${t}" data-fk="day-cap-add">${ic("ret","muted")}</div>

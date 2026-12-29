@@ -46,12 +46,27 @@ function artOpen(url,title){
 function artClose(){const box=document.getElementById("artwin");if(!box||box.hidden)return;box.hidden=true;document.body.classList.remove("aw-on");artWin.cur=null;}
 ACT["art-close"]=artClose;
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&artWin.cur){ev.preventDefault();artClose();}});
-// Every artifact link in the planner opens in the window. Cmd/Ctrl/Shift-click, and links marked data-ext, keep the normal behavior.
-document.addEventListener("click",ev=>{
-  const a=ev.target.closest&&ev.target.closest("a[href]"); if(!a||a.dataset.ext!=null)return;
-  if(!isArtifactUrl(a.href)||ev.metaKey||ev.ctrlKey||ev.shiftKey||ev.altKey)return;
+// Claude's own page code sees taps on claude.ai links before the page does and opens them in Claude.
+// So artifact links in the planner are de-linked as they render: the address moves to data-art and the href goes,
+// leaving nothing for Claude to catch. Taps open the window instead. Links marked data-ext stay real links.
+function artDelink(root){
+  const sel='a[href^="https://claude.ai/"]:not([data-ext])', list=[...root.querySelectorAll(sel)];
+  if(root.matches&&root.matches(sel))list.push(root);
+  list.forEach(a=>{
+    const u=a.getAttribute("href"); if(!isArtifactUrl(u))return;
+    a.dataset.art=u;a.removeAttribute("href");a.removeAttribute("target");a.setAttribute("role","link");a.tabIndex=0;
+  });
+}
+function artFromEl(a,ev){
   ev.preventDefault();ev.stopPropagation();
   if(a.dataset.act==="mat-open"&&a.dataset.id)touchRecent("material",a.dataset.id);
   const m=a.dataset.id&&S.materials.items.find(x=>x.id===a.dataset.id);
-  artOpen(a.href,(m&&m.title)||a.textContent.replace(/[↗◎]/g,"").trim());
+  artOpen(a.dataset.art||a.href,(m&&m.title)||a.textContent.replace(/[↗◎]/g,"").trim());
+}
+document.addEventListener("click",ev=>{
+  const a=ev.target.closest&&ev.target.closest("a[data-art],a[href]"); if(!a||a.dataset.ext!=null)return;
+  if(a.dataset.art||isArtifactUrl(a.href))artFromEl(a,ev);
 },true);
+document.addEventListener("keydown",ev=>{if(ev.key!=="Enter")return;const a=ev.target.closest&&ev.target.closest("a[data-art]");if(a)artFromEl(a,ev);},true);
+new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1)artDelink(n);}).observe(document.documentElement,{childList:true,subtree:true});
+artDelink(document);

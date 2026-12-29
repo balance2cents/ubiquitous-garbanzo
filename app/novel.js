@@ -7,7 +7,7 @@ const novelDesk={handle:null,started:false,theme:null};
 function novelFolder(){const f=folderByRef("book","book")||FOLD().find(x=>x.kind==="book"&&!x.archived);return f&&!f.archived?f:null;}
 function onNovelDesk(){if(ui.route.view!=="folder"||ui.route.tab!=="palimpsest")return false;const f=fById(ui.route.id);return !!f&&f.kind==="book"&&!f.archived;}
 function viewNovelDesk(f,tabs){
-  return `<div class="nd-h"><div class="crumbs">${crumbs(f.id)}</div>${tabSeg(tabs,"palimpsest","ws-tab")}<a class="lnk nd-out" href="${PALIMPSEST}" target="_blank" rel="noopener">Open on its own ↗</a></div>`;
+  return `<div class="nd-h"><div class="crumbs">${crumbs(f.id)}</div>${tabSeg(tabs,"palimpsest","ws-tab")}<a class="lnk nd-out" data-ext href="${PALIMPSEST}" target="_blank" rel="noopener">Open on its own ↗</a></div>`;
 }
 function novelTheme(){const t=uiTheme();return t==="light"||t==="dark"?t:null;}
 function novelCall(){const c={server:"Artifacts",tool:"render_artifact",input:{slug:PALIMPSEST}},t=novelTheme();if(t)c.theme=t;return c;}

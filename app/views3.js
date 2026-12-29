@@ -314,7 +314,7 @@ function palPick(i){const r=palResults()[i];if(!r)return;palClose();
   if(r.act==="go-folder")return go({view:"folder",id:r.id,tab:"overview"});
   if(r.act==="open-note")return ACT["open-note"]({dataset:{id:r.id}});
   if(r.act==="pal-task"){const t=tById(r.id);ui.openTask=r.id;const f=taskFolder(t);return f?go({view:"folder",id:f,tab:"tasks"}):go({view:"inbox"});}
-  if(r.act==="pal-mat"){const m=S.materials.items.find(x=>x.id===r.id);if(m&&safeUrl(m.url)){touchRecent("material",m.id);window.open(safeUrl(m.url),"_blank","noopener");}return;}
+  if(r.act==="pal-mat"){const m=S.materials.items.find(x=>x.id===r.id);if(m&&safeUrl(m.url)){touchRecent("material",m.id);if(isArtifactUrl(safeUrl(m.url)))artOpen(safeUrl(m.url),m.title);else window.open(safeUrl(m.url),"_blank","noopener");}return;}
   if(r.act==="pal-capture")return saveCapture(palQ.trim(),ui.route.view==="folder"?ui.route.id:null);
   if(r.act==="pal-rebalance"){ui.plannerView="week";ui.plannerDate=today();go({view:"planner"});return ACT["rebalance"]();}
   if(r.act==="gen-plan")return ACT["gen-plan"]({dataset:{d:today()}});

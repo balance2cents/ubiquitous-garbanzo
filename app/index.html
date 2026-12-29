@@ -745,6 +745,16 @@ body.reordering{user-select:none;cursor:grabbing}
 .nd-h{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;padding:2px 0 12px}
 .nd-h .crumbs{margin:0}.nd-h .seg.big{max-width:100%;overflow-x:auto}.nd-h .seg.big button{padding:6px 14px;font-size:.95rem;white-space:nowrap}
 .nd-out{margin-left:auto}
+#artwin{position:fixed;inset:0;z-index:90;background:var(--bg);display:flex;flex-direction:column}
+#artwin[hidden]{display:none}
+body.aw-on{overflow:hidden}
+.aw-h{display:flex;align-items:center;gap:12px;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));border-bottom:1px solid var(--line);background:var(--bg)}
+.aw-h #aw-close{font-size:1.2rem;width:38px;height:38px}
+.aw-h b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1.05rem}
+#aw-frames{flex:1;min-height:0;position:relative}
+.aw-frame{position:absolute;inset:0}
+.aw-frame[hidden]{display:none}
+.aw-wait{padding:40px 24px;color:var(--ink2)}
 body.novel-on #view{padding-bottom:0}
 body.novel-on #askc,body.novel-on #fab{display:none}
 #nd-frame{height:100%}
@@ -787,7 +797,8 @@ body.novel-on #askc,body.novel-on #fab{display:none}
     
   </header>
   <div id="view"></div>
-  <section id="noveldesk" aria-label="Palimpsest" hidden><div id="nd-frame" title="Palimpsest"><div class="nd-wait"><p id="nd-msg">Opening Palimpsest…</p><a class="btn" href="https://claude.ai/artifact/1TNHADg8T5BAhcPs5SFEcm" target="_blank" rel="noopener">Open Palimpsest on its own ↗</a></div></div></section>
+  <section id="artwin" role="dialog" aria-modal="true" aria-labelledby="aw-title" hidden><header class="aw-h"><button class="ib" id="aw-close" data-act="art-close" aria-label="Close and go back to Four Lanes">←</button><b id="aw-title">Artifact</b><a class="btn xs" id="aw-out" data-ext href="https://claude.ai" target="_blank" rel="noopener">Open in Claude ↗</a></header><div id="aw-frames"></div></section>
+  <section id="noveldesk" aria-label="Palimpsest" hidden><div id="nd-frame" title="Palimpsest"><div class="nd-wait"><p id="nd-msg">Opening Palimpsest…</p><a class="btn" data-ext href="https://claude.ai/artifact/1TNHADg8T5BAhcPs5SFEcm" target="_blank" rel="noopener">Open Palimpsest on its own ↗</a></div></div></section>
 </main>
 <aside id="ai" hidden aria-label="AI assistant"></aside>
 <div id="pal" hidden></div>
@@ -804,4 +815,5 @@ body.novel-on #askc,body.novel-on #fab{display:none}
 <script src="views4.js"></script>
 <script src="views5.js"></script>
 <script src="novel.js"></script>
+<script src="artwin.js"></script>
 <script src="main.js"></script>

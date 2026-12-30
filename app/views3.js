@@ -21,25 +21,35 @@ function goalRisk(g,pr){
   return null;
 }
 function goalMini(g){const pr=goalProgress(g);return `<button class="li" data-act="goal-open" data-id="${g.id}"><span>${esc(g.title)}</span><small>${pr.pct!=null?Math.round(pr.pct*100)+"%":"—"}${g.target?" · "+fmt(g.target):""}</small></button>`;}
-ACT["goal-open"]=el=>{ui.goalsTab="goals";ui.openGoal=el.dataset.id;go({view:"goals"});};
+ACT["goal-open"]=el=>{ui.goalsTab="overview";ui.openGoal=el.dataset.id;go({view:"goals"});};
 function goalCard(g){
-  const pr=goalProgress(g), rk=goalRisk(g,pr), open=ui.openGoal===g.id, lane=g.folder&&laneOf(g.folder);
+  const st=goalState(g), pr=goalProgress(g), rk=st==="paused"?null:goalRisk(g,pr), open=ui.openGoal===g.id, lane=g.folder&&laneOf(g.folder);
   const why=g.why||(lane&&!g.whyOff?(S.config.lanes[lane]||{}).why:"");
-  return `<div class="goal ${g.done?"done":""}">
+  return `<div class="goal ${g.done?"done":""} st-${st}">
     <div class="goal-h"><button class="ck ${g.done?"on":""}" data-act="goal-done" data-id="${g.id}" title="Achieved"></button>
       <input class="ghost goal-t" value="${esc(g.title)}" data-ch="goal-f" data-f="title" data-id="${g.id}">
       <button class="ib" data-act="goal-toggle" data-id="${g.id}" aria-label="Details">${open?"▾":"⋯"}</button></div>
     <div class="goal-meta">${g.folder?chip(g.folder):""}<span class="m">${GOAL_TYPES[g.type||"achievement"]}</span>${g.target?`<span class="m">by ${fmt(g.target)} · ${inLabel(daysBetween(today(),g.target))}</span>`:""}${rk?`<span class="risk r-${rk.level}">${rk.level==="risk"?"Behind":rk.level==="late"?"Passed":"Slightly behind"}</span>`:""}</div>
+    ${g.done?"":`<div class="goal-st">${goalStateSeg(g)}${g.state==="paused"?(st==="paused"?`<label class="inline small">Review on <input type="date" class="sm" value="${g.pausedUntil||""}" data-ch="goal-f" data-f="pausedUntil" data-id="${g.id}"></label><span class="muted small">Out of suggestions, never shown as behind.</span>`:`<span class="muted small">Review date passed, so it's back to Maintain. <button class="lnk sm" data-act="goal-state" data-id="${g.id}" data-v="paused">Keep paused</button></span>`):""}</div>`}
     ${pr.pct!=null?`<div class="kv"><span class="muted small">${esc(pr.text)}</span>${bar(pr.pct,1,lane?`var(--${lane})`:"var(--ink)")}</div>`:`<p class="muted small">${esc(pr.text)}</p>`}
     ${rk?`<p class="muted small">${esc(rk.text)}</p>`:""}
     ${why&&!open?`<p class="why-q">“${esc(why)}”</p>`:""}
+    ${!open&&g.nextAction?`<p class="small"><span class="muted">Next:</span> ${esc(g.nextAction)}</p>`:""}
+    ${g.done?"":`<div class="goal-acts"><button class="btn xs" data-act="core-open" data-key="g-${g.id}">${typeof M!=="undefined"&&M.C["g-"+g.id]?"Emotional core":"+ Emotional core"}</button><button class="btn xs" data-act="stuck-open" data-goal="${g.id}">I'm stuck</button></div>`}
     ${open?`<div class="task-detail"><div class="grid2">
       <label>Type<select data-ch="goal-f" data-f="type" data-id="${g.id}">${Object.entries(GOAL_TYPES).map(([k,l])=>`<option value="${k}" ${(g.type||"achievement")===k?"selected":""}>${l}</option>`).join("")}</select></label>
       <label>Target date<input type="date" value="${g.target||""}" data-ch="goal-f" data-f="target" data-id="${g.id}"></label>
       <label>Folder<select data-ch="goal-f" data-f="folder" data-id="${g.id}">${catOptions(g.folder,{none:"None"})}</select></label>
       <label>Progress from<select data-ch="goal-f" data-f="metric" data-id="${g.id}">${[["","Automatic"],["milestones","Milestones"],["tasks","Tasks in folder"],["book","Novel word count"],["german","German levels"],["ects","ECTS tracker"]].map(([v,l])=>`<option value="${v}" ${(g.metric||"")===v?"selected":""}>${l}</option>`).join("")}</select></label></div>
-      <label>Success criteria<textarea rows="2" data-ch="goal-f" data-f="criteria" data-id="${g.id}" placeholder="How will you know it's done?">${esc(g.criteria||"")}</textarea></label>
+      <label>Personal definition of success<textarea rows="2" data-ch="goal-f" data-f="criteria" data-id="${g.id}" placeholder="How will you know it's done, by your own standard?">${esc(g.criteria||"")}</textarea></label>
       <label>Why it matters<textarea rows="2" data-ch="goal-f" data-f="why" data-id="${g.id}" placeholder="${esc(lane?(S.config.lanes[lane]||{}).why||"":"")}">${esc(g.why||"")}</textarea></label>
+      <div class="grid2">
+        <label>Desired outcome<textarea rows="2" data-ch="goal-f" data-f="outcome" data-id="${g.id}" placeholder="What's different when this is done?">${esc(g.outcome||"")}</textarea></label>
+        <label>Related values<textarea rows="2" data-ch="goal-f" data-f="values" data-id="${g.id}" placeholder="e.g. independence, craft">${esc(g.values||"")}</textarea></label>
+        <label>Time horizon<input value="${esc(g.horizon||"")}" data-ch="goal-f" data-f="horizon" data-id="${g.id}" placeholder="e.g. by summer 2027, ongoing"></label>
+        <label>Next meaningful action<input value="${esc(g.nextAction||"")}" data-ch="goal-f" data-f="nextAction" data-id="${g.id}" placeholder="The very next step"></label>
+        <label>Obstacles<textarea rows="2" data-ch="goal-f" data-f="obstacles" data-id="${g.id}" placeholder="What usually gets in the way?">${esc(g.obstacles||"")}</textarea></label>
+        <label>Minimum sustainable level<input value="${esc(g.minimum||"")}" data-ch="goal-f" data-f="minimum" data-id="${g.id}" placeholder="e.g. 20 minutes twice a week"></label></div>
       <h4>Milestones</h4>
       ${(g.milestones||[]).map(m=>`<div class="sub"><button class="ck sm ${m.done?"on":""}" data-act="gm-toggle" data-id="${g.id}" data-m="${m.id}"></button><input class="ghost" value="${esc(m.text)}" data-ch="gm-f" data-f="text" data-id="${g.id}" data-m="${m.id}"><input type="date" class="sm" value="${m.date||""}" data-ch="gm-f" data-f="date" data-id="${g.id}" data-m="${m.id}"><button class="ib" data-act="gm-del" data-id="${g.id}" data-m="${m.id}" aria-label="Remove">×</button></div>`).join("")}
       <input class="ghost add" placeholder="+ Milestone" data-enter="gm-add" data-id="${g.id}" data-fk="gm-${g.id}">
@@ -59,16 +69,17 @@ KEY["goal-add"]=el=>{const v=el.value.trim();if(!v)return;const p=parseCapture(v
   update("goals",s=>s.items.push({id,title:p.text,type:"achievement",target:p.due||p.date||null,folder:p.folder||null,created:today(),milestones:[]}),{label:"new goal"});ui.openGoal=id;render();};
 
 function viewGoals(){
-  const tab=ui.goalsTab||"goals";
+  let tab=ui.goalsTab||"overview"; if(tab==="goals")tab="overview";
   const nG=S.goals.items.filter(g=>!g.archived&&!g.done).length, nx=allDeadlines().find(d=>d.official&&d.date>=today()), risky=allDeadlines().filter(d=>d.official&&d.date>=today()&&daysBetween(today(),d.date)<=30&&["risk","noplan"].includes(deadlineRisk(d).level)).length;
   return `<div class="page goals">${pageHero("Goals & deadlines",`${plural(nG,"active goal")}${nx?` · next deadline ${parseD(nx.date).toLocaleDateString("en-US",{month:"short",day:"numeric"})}`:""}`)}
-    ${pageBanner(`<span class="eyebrow">Next 30 days</span><span class="bsub">${risky?`<b>${plural(risky,"deadline")}</b> at risk or without preparation`:"Nothing at risk"}</span>${tabSeg([["goals","Goals"],["deadlines","Deadlines"],["timeline","Timeline"]],tab,"goals-tab")}`)}
-    ${tab==="deadlines"?viewDeadlines():tab==="timeline"?plannerTimeline():viewGoalList()}</div>`;
+    ${pageBanner(`<span class="eyebrow">Next 30 days</span><span class="bsub">${risky?`<b>${plural(risky,"deadline")}</b> at risk or without preparation`:"Nothing at risk"}</span>${tabSeg([["overview","Overview"],["deadlines","Deadlines"],["reflection","Reflection"],["review","Weekly review"],["memory","Memory"]],tab,"goals-tab")}`)}
+    ${tab==="deadlines"?viewDeadlines():tab==="timeline"?plannerTimeline():tab==="reflection"?viewReflection():tab==="review"?`<div class="rv-emb">${viewReview()}</div>`:tab==="memory"?viewMemory():viewGoalList()}</div>`;
 }
-ACT["goals-tab"]=el=>{ui.goalsTab=el.dataset.v;saveUi();render();};
+ACT["goals-tab"]=el=>{ui.goalsTab=el.dataset.v;if(el.dataset.v==="reflection")ui.refSec=null;saveUi();render();};
 function viewGoalList(){
   const gs=S.goals.items.filter(g=>!g.archived), act=gs.filter(g=>!g.done), done=gs.filter(g=>g.done);
   return `<input class="cap-inline" placeholder="New goal… e.g. “Pass Financial Accounting by Jan 4”. Title is enough." data-enter="goal-add" data-fk="goal-add">
+    ${prioOverload()}
     ${act.map(goalCard).join("")||`<p class="empty">No goals yet.</p>`}
     ${done.length?`<details class="sec"><summary><h3>Achieved <small>${done.length}</small></h3></summary>${done.map(goalCard).join("")}</details>`:""}`;
 }

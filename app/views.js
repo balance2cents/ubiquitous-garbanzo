@@ -197,7 +197,7 @@ function viewFolder(){
     <header class="hero ws-hero"><div class="ws-h">
       <button class="ws-icon" style="color:${fColor(f)}" data-act="menu-inline" data-id="${f.id}" title="Icon and color">${f.icon?esc(f.icon):ic("folder")}</button>
       <input class="ws-title" value="${esc(f.name)}" data-ch="ws-rename" data-id="${f.id}" aria-label="Folder name"></div>
-      <div class="hero-r"><button class="lnk-btn" data-act="f-pin" data-id="${f.id}">${f.pinned?"★ Pinned":"☆ Pin"}</button></div></header>
+      <div class="hero-r"><button class="lnk-btn" data-act="core-open" data-key="f-${f.id}" title="Why this matters to you">${typeof M!=="undefined"&&M.C["f-"+f.id]?"♡ Emotional core":"♡ Why it matters"}</button><button class="lnk-btn" data-act="stuck-open" data-folder="${f.id}">I'm stuck</button><button class="lnk-btn" data-act="f-pin" data-id="${f.id}">${f.pinned?"★ Pinned":"☆ Pin"}</button></div></header>
     ${ui.menu==="inline-"+f.id?`<div class="inline-menu">${folderMenu(f)}</div>`:""}
     ${pageBanner(`<span class="eyebrow">${esc(fPath(f.id).length>1?fRoot(f.id).name:"Space")}</span>
       <span class="bsub">${nOpen?plural(nOpen,"open task"):"No open tasks"}${nextDl?` · next: <b>${esc(nextDl.title.length>40?nextDl.title.slice(0,40)+"…":nextDl.title)}</b> ${fmt(nextDl.date)}`:""}</span>

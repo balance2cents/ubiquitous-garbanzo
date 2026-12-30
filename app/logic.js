@@ -343,13 +343,16 @@ function setFocus(date,folderId,opts){
 function suggestFocus(date){
   const dls=allDeadlines().filter(d=>d.official&&d.date>=date&&daysBetween(date,d.date)<=21&&d.folder&&modeOf(laneOf(d.folder)||"other",date)!=="pause");
   if(dls.length){const d=dls[0];return {folder:d.folder,why:`${d.title} in ${inLabel(daysBetween(date,d.date))}`};}
-  const t=S.tasks.items.filter(t=>!t.done&&!t.someday&&t.kind!=="idea"&&taskFolder(t)&&modeOf(taskLane(t),date)!=="pause").sort((a,b)=>taskRank(a,date)-taskRank(b,date))[0];
+  const paused=pausedFolderSet();
+  const t=S.tasks.items.filter(t=>!t.done&&!t.someday&&t.kind!=="idea"&&taskFolder(t)&&!paused.has(taskFolder(t))&&modeOf(taskLane(t),date)!=="pause").sort((a,b)=>taskRank(a,date)-taskRank(b,date))[0];
   if(t)return {folder:taskFolder(t),why:"most urgent open task: "+t.text};
   return null;
 }
 function candidatesFor(date,folderId,preset){
   const scheduled=new Set(); for(let i=-1;i<7;i++)dayBlocks(addDays(date,i)).forEach(b=>{if(b.taskId&&!b.done)scheduled.add(b.taskId);if(b.hw)scheduled.add(b.hw.iid);});
-  const ok=t=>!t.done&&!t.someday&&t.kind!=="idea"&&!depBlocked(t)&&!scheduled.has(t.id)&&(!t.date||t.date<=date);
+  // Paused goals stay out of automatic suggestions. An explicitly chosen focus folder is still honored.
+  const paused=pausedFolderSet(), prio=priorityFolderSet(), auto=preset==="mixed"||preset==="catchup"||preset==="admin"||!folderId;
+  const ok=t=>!t.done&&!t.someday&&t.kind!=="idea"&&!depBlocked(t)&&!scheduled.has(t.id)&&(!t.date||t.date<=date)&&!(auto&&paused.has(taskFolder(t)));
   let tasks;
   if(preset==="mixed"||preset==="catchup"||!folderId){
     tasks=S.tasks.items.filter(t=>ok(t)&&modeOf(taskLane(t),date)!=="pause");
@@ -359,7 +362,8 @@ function candidatesFor(date,folderId,preset){
   }else{
     const ids=new Set(subtree(folderId)); tasks=S.tasks.items.filter(t=>ok(t)&&inFolders(t,ids));
   }
-  tasks.sort((a,b)=>taskRank(a,date)-taskRank(b,date));
+  const pr=t=>taskRank(t,date)-(prio.has(taskFolder(t))?4:0);
+  tasks.sort((a,b)=>pr(a)-pr(b));
   const out=tasks.map(t=>({taskId:t.id,label:t.text,dur:taskDur(t),lane:taskLane(t),folder:taskFolder(t)}));
   const cid=folderId&&courseIdForFolder(folderId), sem=folderId&&fById(folderId)&&fById(folderId).kind==="semester";
   if(cid||sem||preset==="catchup")openHomework(cid).filter(x=>!scheduled.has(x.i.id)).forEach(x=>{const f=folderByRef("course",x.c.id);out.push({hw:{key:x.key,cid:x.c.id,iid:x.i.id},label:x.i.text,dur:45,lane:"school",folder:f&&f.id,sub:x.c.id});});

@@ -16,6 +16,7 @@ function render(){
   const v=document.getElementById("view"), sy=window.scrollY;
   v.innerHTML=html;
   novelSync();
+  renderStuck();
   window.scrollTo(0,sy);
   if(r==="planner"&&!ui.plScrolled){const pg=v.querySelector(".pgrid");if(pg){const first=Math.max(0,(8-Math.min(S.prefs.startHour||8,7))*HOUR_PX);pg.scrollTop=first;}ui.plScrolled=true;}
   document.body.dataset.view=r;
@@ -81,6 +82,7 @@ document.addEventListener("keydown",ev=>{
     if(!document.getElementById("confirm").hidden){ACT["confirm-no"]();return;}
     if(ui.slotNew){ui.slotNew=null;render();return;}
     if(ui.menu||ui.renaming){ui.menu=null;ui.renaming=null;render();return;}
+    if(ui.stuck&&ui.stuck.open){ui.stuck.open=false;render();return;}
     if(ui.aiOpen&&!isEditing()){ui.aiOpen=false;render();return;}
     if(el.blur&&isEditing())el.blur();
     return;}
@@ -217,13 +219,13 @@ ACT["pl-edit-close"]=()=>{ui.plEdit=null;ui.openTask=null;render();};
 let aiMsgs=[], aiBusy=false, aiCtl=null, aiStream="", aiPending=null, aiDraft="", aiSample=undefined, aiErr="";
 async function getSample(){if(aiSample!==undefined)return aiSample;try{aiSample=window.claude&&window.claude.use?await window.claude.use("sample"):null;}catch(e){aiSample=null;}return aiSample;}
 ACT["ai-toggle"]=()=>{ui.aiOpen=!ui.aiOpen;ui.sideOpen=false;render();if(ui.aiOpen){getSample().then(()=>renderAi());setTimeout(()=>{const i=document.getElementById("ai-in");if(i)i.focus();},30);}};
-const AI_STARTERS=["Build my exam prep plan","Plan my day around what's due","Am I on track for the January exams?","What should I drop this week?","I lost a week. Help me reorganize."];
+const AI_STARTERS=["Build my exam prep plan","Plan my day around what's due","What should I prioritize this week?","Am I committing to too much?","What have I learned about myself recently?","Give me an exercise that helps me get started","I lost a week. Help me reorganize."];
 function renderAi(){
   const el=document.getElementById("ai"); el.hidden=!ui.aiOpen; document.body.classList.toggle("ai-on",!!ui.aiOpen); if(!ui.aiOpen)return;
-  const msgs=aiMsgs.map(m=>`<div class="msg ${m.role}">${m.role==="assistant"?`<span class="tag-ai">AI</span>`:""}<div class="mt">${fmtAi(m.content)}</div></div>`).join("");
+  const msgs=aiMsgs.map(m=>`<div class="msg ${m.role}">${m.role==="assistant"?`<span class="tag-ai">AI</span>`:""}<div class="mt">${fmtAi(m.content)}${m.used&&m.used.length?`<details class="ai-used"><summary class="small muted">Could draw on ${m.used.length===1?"1 memory":m.used.length+" memories"}</summary>${m.used.map(id=>{const x=memById(id);return x?`<div class="small">• ${esc(x.text)}</div>`:`<div class="small muted">• (deleted since)</div>`;}).join("")}</details>`:""}</div></div>`).join("");
   const unavailable=aiSample===null;
   const box=el.querySelector(".ai-msgs"), stick=!box||box.scrollHeight-box.scrollTop-box.clientHeight<40;
-  el.innerHTML=`<div class="ai-h"><b>Assistant</b> <span class="tag-ai">AI</span><span class="muted small">Claude on your account · can add and schedule, can't delete</span><button class="ib" data-act="ai-toggle" aria-label="Close assistant">×</button></div>
+  el.innerHTML=`<div class="ai-h"><b>Assistant</b> <span class="tag-ai">AI</span><span class="muted small">Claude on your account · can add and schedule, can't delete</span><button class="btn xs" data-act="stuck-open">I'm stuck</button><button class="ib" data-act="ai-toggle" aria-label="Close assistant">×</button></div>
     <div class="ai-msgs">${msgs}${aiBusy?`<div class="msg assistant"><span class="tag-ai">AI</span><div class="mt">${aiStream?fmtAi(aiStream):`<span class="muted">Thinking…</span>`}</div></div>`:""}
       ${!aiMsgs.length&&!aiBusy?`<div class="ai-empty"><p class="muted">Ask about your plan, or tell it to change something. It sees your tasks, deadlines, capacity and today's calendar (private events stay hidden).</p>${AI_STARTERS.map(s=>`<button class="fchip" data-act="ai-starter" data-v="${esc(s)}">${esc(s)}</button>`).join("")}</div>`:""}
       ${aiPending?`<div class="notice"><p><b>Confirm:</b> ${esc(aiPending.description)}</p><ul class="plain">${aiPending.lines.map(l=>`<li>${esc(l)}</li>`).join("")}</ul><div class="row-btns"><button class="btn sm primary" data-act="ai-apply">Apply</button><button class="btn sm" data-act="ai-reject">Cancel</button></div></div>`:""}
@@ -261,6 +263,7 @@ function aiContext(){
 }
 const AI_RULES=`You are the planning assistant inside Four Lanes, a personal planner for one person: an International Business Administration student at HSLU in Switzerland. They commute about 2 hours each way on university days, realistically manage 4-5 focused hours on a free day and far less on university days, and prefer long blocks on one subject.
 Voice: direct, analytical, concise. Challenge unrealistic plans with numbers. No fluff, no cheerleading, no therapy-speak. American English. Short paragraphs or tight bullet lists.
+Approved memories (if any are given) are things this person confirmed about themselves. Use one only where it's relevant, and say so plainly when it shaped your advice ("you've noted that…"). Never claim to remember anything that isn't in the data. Goals marked paused are out of scope for suggestions unless they ask about them. Doing less is a valid recommendation.
 Rules: use only the planner data below; never invent tasks, deadlines, grades, hours or progress, and label estimates as estimates. Never move or change calendar events, exams, official deadlines, completed or locked sessions. When asked to change something, use the tools. Changes to more than 3 items must go through stage_bulk_change so the person confirms. You cannot delete anything. After using tools, say briefly what you changed.`;
 function aiTools(){return [
   {name:"add_task",description:"Create one task. Returns the new task id. folder is a folder name from the list (omit for Inbox).",inputSchema:{type:"object",properties:{text:{type:"string"},folder:{type:"string"},date:{type:"string",description:"scheduled date YYYY-MM-DD"},due:{type:"string",description:"deadline YYYY-MM-DD"},duration_min:{type:"number"}},required:["text"]},
@@ -284,20 +287,34 @@ function aiTools(){return [
     execute:i=>{const ch=(Array.isArray(i.changes)?i.changes:[]).map(c=>({t:tById(String(c.task_id)),date:validDate(c.date)?c.date:null})).filter(c=>c.t);if(!ch.length)throw new Error("no valid task ids");
       aiPending={description:String(i.description||"Reschedule tasks").slice(0,200),lines:ch.map(c=>`${c.t.text}: ${c.date?fmtLong(c.date):"unscheduled"}`),run:()=>update("tasks",s=>ch.forEach(c=>{const t=s.items.find(x=>x.id===c.t.id);if(t)t.date=c.date;}),{label:"AI bulk change"})};
       renderAi();return "Staged. Waiting for the person to confirm in the panel.";}},
+  {name:"search_journal",description:"Search the person's own reflection journal (entries they marked private are never returned). Use only when their question is about their own patterns, feelings or past reflections. Returns short excerpts.",inputSchema:{type:"object",properties:{query:{type:"string"}},required:["query"]},
+    execute:i=>{if(!mindOk())return "Journal not available.";const q=String(i.query||"");return Object.values(M.J).filter(e=>!e.private&&(e.text||"").trim()).map(e=>({e,s:jacc(q,(e.title||"")+" "+e.text)})).filter(o=>o.s>0).sort((a,b)=>b.s-a.s).slice(0,3).map(o=>({date:o.e.date,title:o.e.title||"",excerpt:clip(dataSafe(o.e.text),500)}));}},
+  {name:"propose_memory",description:"Propose saving one thing to the person's memory (a preference, pattern, obstacle, strategy, value, lesson or temporary circumstance). The person must confirm in the panel. Only propose things they said clearly; never infer sensitive things.",inputSchema:{type:"object",properties:{text:{type:"string"},category:{type:"string",enum:MEM_CATS.map(c=>c[0])},temporary_until:{type:"string",description:"YYYY-MM-DD if temporary"}},required:["text","category"]},
+    execute:i=>{if(!mindOk())throw new Error("private storage unavailable");const t=clip(String(i.text||""),280);if(!t)throw new Error("empty");if(memBlocked(t))return "The person asked not to remember this.";
+      const tmp=validDate(i.temporary_until)?i.temporary_until:null;
+      aiPending={description:"Remember this?",lines:[t+" ("+(MEM_CAT[i.category]||"Lessons learned")+(tmp?", until "+tmp:"")+")"],run:()=>memAdd({text:t,cat:i.category,origin:"stated",confidence:"medium",term:tmp?"temp":"long",review:tmp,src:{type:"manual",label:"Assistant"}})};renderAi();return "Staged. Waiting for the person to confirm.";}},
   {name:"search",description:"Search tasks, notes and folders by text. Returns ids and titles.",inputSchema:{type:"object",properties:{query:{type:"string"}},required:["query"]},
     execute:i=>{const q=String(i.query||"").toLowerCase();return {tasks:S.tasks.items.filter(t=>t.text.toLowerCase().includes(q)).slice(0,15).map(t=>({id:t.id,text:t.text,done:!!t.done,folder:fLabel(taskFolder(t))})),notes:Object.values(N).filter(n=>!n.archived&&((n.title||"")+" "+stripHtml(n.html)).toLowerCase().includes(q)).slice(0,8).map(n=>({id:n.id,title:n.title,excerpt:stripHtml(n.html).slice(0,300)})),folders:FOLD().filter(f=>f.name.toLowerCase().includes(q)).map(f=>f.name)};}}
 ];}
+// Only what's relevant to this question: matching approved memories, goal reasons, and strategies that helped.
+function aiMindContext(mems){
+  const L=[]; if(mems.length){L.push("<approved_memories>");mems.forEach(m=>L.push(memLine(m)));L.push("</approved_memories>");}
+  const gs=activeGoals().filter(g=>g.why||g.nextAction||g.minimum||g.state);if(gs.length){L.push("<goal_reasons>");gs.slice(0,10).forEach(g=>L.push(goalCtxLine(g)));L.push("</goal_reasons>");}
+  if(typeof M!=="undefined"&&mindOk()&&M.settings.memoryOn){const ok=(M.stuck.log||[]).filter(x=>x.outcome==="yes"||x.outcome==="partly").slice(0,4);if(ok.length){L.push("<what_helped_when_stuck>");ok.forEach(x=>L.push(`- "${dataSafe(x.approach||x.title)}" for "${OBST[x.obstacle]||x.obstacle}"${x.folder?" in "+fLabel(x.folder):""} (${x.outcome==="yes"?"helped":"partly helped"})`));L.push("</what_helped_when_stuck>");}}
+  return L.length?"\n\n"+L.join("\n"):"";
+}
 async function aiSend(){
   const text=(aiDraft||"").trim(); if(!text||aiBusy)return;
   const sample=await getSample(); if(!sample){renderAi();return;}
   aiMsgs.push({role:"user",content:text}); aiDraft=""; aiBusy=true; aiStream=""; aiErr="";
   renderAi();
-  const turns=aiMsgs.slice(-12).map((m,i,a)=>({role:m.role,content:i===a.length-1?`${AI_RULES}\n\n<planner_state>\n${aiContext()}\n</planner_state>\n\nThe person says: ${m.content}`:m.content}));
+  const mems=mindOk()?memRelevant(text+" "+aiMsgs.slice(-3).map(m=>m.content).join(" "),{k:8}):[], mctx=aiMindContext(mems);
+  const turns=aiMsgs.slice(-12).map((m,i,a)=>({role:m.role,content:i===a.length-1?`${AI_RULES}\n\n<planner_state>\n${aiContext()}\n</planner_state>${mctx}\n\nThe person says: ${m.content}`:m.content}));
   if(turns[0].role!=="user")turns.shift();
   aiCtl=new AbortController();
   try{
     const r=await sample(turns,{tools:aiTools(),signal:aiCtl.signal,onText:({text})=>{aiStream=text;renderAi();}});
-    aiMsgs.push({role:"assistant",content:(r.text||"").trim()||"(no answer)"});
+    aiMsgs.push({role:"assistant",content:(r.text||"").trim()||"(no answer)",used:mems.map(m=>m.id)});memMarkUsed(mems.map(m=>m.id),"Assistant: "+text);
   }catch(e){
     if(e&&e.text)aiMsgs.push({role:"assistant",content:e.text+" …"});
     const c=e&&e.code;
@@ -319,8 +336,8 @@ function afterLoad(){
 }
 setInterval(()=>{document.querySelectorAll(".js-timer").forEach(e=>{e.textContent=e.closest(".srow")?timerClock():timerText();});},1000);
 setInterval(()=>{if(ui.route.view==="today"&&!isEditing()&&!pd)render();},5*60*1000);
-window.addEventListener("beforeunload",ev=>{if(dirty.size||noteDirty.size){[...dirty].forEach(flush);[...noteDirty].forEach(flushNote);ev.preventDefault();}});
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"){[...dirty].forEach(k=>{clearTimeout(timers[k]);flush(k);});[...noteDirty].forEach(id=>{clearTimeout(noteTimers[id]);flushNote(id);});}});
+window.addEventListener("beforeunload",ev=>{if(dirty.size||noteDirty.size||mindDirty.size){[...dirty].forEach(flush);[...noteDirty].forEach(flushNote);mFlushAll();ev.preventDefault();}});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"){[...dirty].forEach(k=>{clearTimeout(timers[k]);flush(k);});[...noteDirty].forEach(id=>{clearTimeout(noteTimers[id]);flushNote(id);});mFlushAll();}});
 applyTheme();
 render();
 connect();

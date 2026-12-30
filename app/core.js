@@ -26,6 +26,11 @@ const REASONS=["Overplanned","Low energy","Avoided it","Urgent stuff came up","S
 const CH_STATUS=["planned","drafting","drafted","revised"];
 const DL_TYPES=["SPA","Presentation","Test","Exam","Assignment","Application","Milestone","Other"];
 const WORK_STATUS=["Not started","In progress","Waiting","Done"];
+const GOAL_STATES=[["priority","Priority"],["maintain","Maintain"],["paused","Paused"]];
+// Paused goals come back to Maintain on their own once the review date arrives.
+function goalState(g){const st=g.state||"maintain";if(st==="paused"&&g.pausedUntil&&g.pausedUntil<=today())return "maintain";return st;}
+function pausedFolderSet(){const s=new Set();(S.goals.items||[]).forEach(g=>{if(!g.archived&&!g.done&&goalState(g)==="paused"&&g.folder&&fById(g.folder))subtree(g.folder).forEach(x=>s.add(x));});return s;}
+function priorityFolderSet(){const s=new Set();(S.goals.items||[]).forEach(g=>{if(!g.archived&&!g.done&&goalState(g)==="priority"&&g.folder&&fById(g.folder))subtree(g.folder).forEach(x=>s.add(x));});return s;}
 const GOAL_TYPES={achievement:"Achievement",learning:"Learning",performance:"Performance",production:"Production",maintenance:"Maintenance",accumulation:"Accumulation"};
 const ICONS=["●","◆","■","▲","★","✦","✎","♪","✈","⌂","$","§","∑","☰","◎","✿","⚑","☀"];
 const COLORS=["","#4C6FA8","#B8742E","#3F8F80","#8A62B8","#7C7468","#B5564E","#5E8C4A","#A88A2E"];
@@ -86,8 +91,8 @@ let N={}; // notes by id
 try{const c=JSON.parse(localStorage.getItem(LS)||"null");if(c)for(const k of KEYS)if(c[k])S[k]=deepMerge(DEFAULTS[k],c[k]);}catch(e){}
 try{N=JSON.parse(localStorage.getItem(LSN)||"{}")||{};}catch(e){N={};}
 const ui={route:{view:"today"},expanded:{},sideOpen:false,armed:null,menu:null,renaming:null,openTask:null,noteId:null,plannerView:"week",plannerDate:null,goalsTab:"goals",reviewWeek:null,aiOpen:false,palOpen:false,syncReport:null,proposal:null,replanOpen:false,customizeOpen:false,timer:null,welcomeBack:false,capFolder:null};
-try{const u=JSON.parse(localStorage.getItem(LSUI)||"null");if(u){Object.assign(ui,{route:u.route||ui.route,expanded:u.expanded||{},plannerView:u.plannerView||"week",goalsTab:u.goalsTab||"goals",timer:u.timer||null,noteId:u.noteId||null,hubSort:u.hubSort||"new",hubType:u.hubType||"all",wlAll:!!u.wlAll});}}catch(e){}
-function saveUi(){try{localStorage.setItem(LSUI,JSON.stringify({route:ui.route,expanded:ui.expanded,plannerView:ui.plannerView,goalsTab:ui.goalsTab,timer:ui.timer,noteId:ui.noteId,hubSort:ui.hubSort,hubType:ui.hubType,wlAll:!!ui.wlAll}));}catch(e){}}
+try{const u=JSON.parse(localStorage.getItem(LSUI)||"null");if(u){Object.assign(ui,{route:u.route||ui.route,expanded:u.expanded||{},plannerView:u.plannerView||"week",goalsTab:u.goalsTab||"goals",timer:u.timer||null,noteId:u.noteId||null,hubSort:u.hubSort||"new",hubType:u.hubType||"all",wlAll:!!u.wlAll,refSec:u.refSec||null,jId:u.jId||null,coreKey:u.coreKey||null});}}catch(e){}
+function saveUi(){try{localStorage.setItem(LSUI,JSON.stringify({route:ui.route,expanded:ui.expanded,plannerView:ui.plannerView,goalsTab:ui.goalsTab,timer:ui.timer,noteId:ui.noteId,hubSort:ui.hubSort,hubType:ui.hubType,wlAll:!!ui.wlAll,refSec:ui.refSec||null,jId:ui.jId||null,coreKey:ui.coreKey||null}));}catch(e){}}
 function localSave(){try{localStorage.setItem(LS,JSON.stringify(S));}catch(e){}}
 function localSaveNotes(){try{localStorage.setItem(LSN,JSON.stringify(N));}catch(e){}}
 
@@ -116,6 +121,7 @@ function undo(){
 function batchUndo(keys,label){UNDO.push({multi:keys.map(k=>({key:k,before:JSON.stringify(S[k])})),label,at:Date.now()});}
 
 /* ---------- persistence ---------- */
+const allClean=()=>!dirty.size&&!noteDirty.size&&!(typeof mindDirty!=="undefined"&&mindDirty.size);
 function setSync(s,txt){const el=document.getElementById("sync");if(el){el.dataset.s=s;el.textContent=txt;el.title=lastSyncOk?"Last saved to your account: "+new Date(lastSyncOk).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"}):"";}}
 // Returns false (and changes nothing) if the doc hasn't loaded from the account yet,
 // so a stale local copy can never overwrite newer saved data.
@@ -141,7 +147,7 @@ function flush(key){
     lastJson[key]=JSON.stringify(body);
     if(ver[key]===v)dirty.delete(key);
     lastSyncOk=Date.now();
-    if(!dirty.size&&!noteDirty.size)setSync("synced","Synced");
+    if(allClean())setSync("synced","Synced");
   }).catch(err=>{
     setSync("error","Not saved");
     toast(err&&err.code==="quota_exceeded"?"Storage is full. Archive old items in Archive.":"Couldn't save to your account. Your change is kept on this device and will retry.");
@@ -165,7 +171,7 @@ function flushNote(id){
   const body=clone(N[id]);
   noteChains[id]=(noteChains[id]||Promise.resolve()).then(()=>db.doc("notes/"+id).set(body)).then(()=>{
     noteDirty.delete(id); lastSyncOk=Date.now();
-    if(!dirty.size&&!noteDirty.size)setSync("synced","Synced");
+    if(allClean())setSync("synced","Synced");
   }).catch(()=>{setSync("error","Not saved");setTimeout(()=>{if(noteDirty.has(id))flushNote(id);},8000);});
 }
 function createNote(folder,title,html){
@@ -187,8 +193,8 @@ async function connect(){
   let d=null;
   try{d=window.claude&&window.claude.use?await window.claude.use("db"):null;}catch(e){d=null;}
   booting=false;
-  if(!d){KEYS.forEach(k=>loaded[k]=true);setSync("local","This device only");afterLoad();return;}
-  db=d; setSync("saving","Loading");
+  if(!d){KEYS.forEach(k=>loaded[k]=true);setSync("local","This device only");if(typeof mindConnect==="function")mindConnect(null);afterLoad();return;}
+  db=d; setSync("saving","Loading"); if(typeof mindConnect==="function")mindConnect(d);
   let pending=KEYS.length+1;
   const done=()=>{if(--pending===0){setSync("synced","Synced");lastSyncOk=Date.now();afterLoad();}};
   for(const k of KEYS){

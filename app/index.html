@@ -813,7 +813,7 @@ body.novel-on #askc,body.novel-on #fab{display:none}
 .j-d{color:var(--muted);font-size:.82rem;min-width:52px;font-variant-numeric:tabular-nums}
 .j-x{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ref-next{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;border-top:1px solid var(--line);padding:16px 0;color:var(--faint);font-size:.9rem}
-.ref-back{margin:0 0 12px;display:inline-block}
+.ref-back{margin:0 18px 12px 0;display:inline-block}
 label.inline,label.tgl,.memr-m label,.memp-m label{display:inline-flex;flex-direction:row;align-items:center;gap:8px;flex-wrap:wrap}
 label.tgl{font-size:.9rem;color:var(--ink2)}
 .page.goals .seg.big{max-width:100%;overflow-x:auto;scrollbar-width:none}.page.goals .seg.big button{white-space:nowrap;padding:8px 16px}
@@ -915,6 +915,33 @@ body.stuck-on main{margin-right:380px}
 .wr-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 22px}
 .wr-3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:10px 0}.wr-l p{margin:4px 0 0}
 @media (max-width:760px){.wr-grid,.wr-3{grid-template-columns:1fr}.adj-row,.ideas .idea{flex-wrap:wrap}}
+.ik-wrap{display:grid;grid-template-columns:minmax(260px,400px) minmax(0,1fr);gap:28px;align-items:start;margin:14px 0}
+.ik-svg{width:100%;height:auto;display:block}.ik-svg.sm{max-width:120px}
+.ik-mini{display:flex;gap:16px;align-items:center}
+.ik-r{cursor:pointer}.ik-r .ik-hit{fill:var(--card);fill-opacity:.0;stroke:none}.ik-r:hover .ik-hit,.ik-r:focus .ik-hit{fill-opacity:.6}.ik-r.on .ik-hit{fill:var(--accent-bg);fill-opacity:.9}
+.ik-r:focus{outline:none}.ik-l{font-family:var(--sans);font-size:11px;fill:var(--ink2);letter-spacing:.04em}.ik-n{font-family:var(--serif);font-size:15px;fill:var(--ink)}.ik-r.empty .ik-n{fill:var(--faint)}
+.ik-add input{width:100%}.ik-add .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.ik-i{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:4px 0}.ik-i.sel{background:var(--accent-bg);border-radius:6px}
+.ik-i input.ghost{flex:1;min-width:0}
+.ik-tags{display:inline-flex;gap:3px}.ik-t{width:22px;height:22px;border-radius:50%;font-size:.7rem;border:1px solid var(--c);color:var(--c);background:transparent;opacity:.45}.ik-t.on{background:color-mix(in srgb,var(--c) 18%,transparent);opacity:1}
+.ik-conn{display:flex;gap:8px;align-items:center;margin-top:10px}
+.ik-link{position:relative;border-bottom:1px solid var(--line);padding:10px 30px 10px 0;display:flex;flex-direction:column;gap:4px}
+.ik-ldel{position:absolute;right:0;top:8px}.ik-exp{background:var(--bg);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}.ik-et{font-weight:600}
+.fut-list,.let-list{display:flex;flex-direction:column;margin-top:12px}
+.let-li{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:12px 2px;border-bottom:1px solid var(--line)}.let-li small{color:var(--muted)}.let-li.sealed .let-occ::before{content:"✉ "}
+.let-occ{font-family:var(--serif);font-size:1.15rem}
+.letter{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:30px 34px;margin:12px 0;max-width:640px;box-shadow:0 1px 0 var(--line2),0 8px 24px -16px rgba(0,0,0,.25)}
+.let-body,.let-text{background-image:repeating-linear-gradient(transparent 0 31px,color-mix(in srgb,var(--line) 80%,transparent) 31px 32px);background-attachment:local}
+.letter .let-body{font-family:var(--serif);font-size:1.18rem;line-height:32px;white-space:normal}
+.let-sign{margin-top:18px;font-style:italic}.let-text{width:100%;min-height:260px;field-sizing:content;border:0;background:transparent;font-family:var(--serif);font-size:1.18rem;line-height:32px;resize:none;padding:0}.let-text:focus{outline:none}
+.let-meta{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:8px 0}
+.sealed-v{text-align:center;background-image:none}
+.st-let{background:var(--bg);border-radius:8px;padding:8px 10px}
+.monthly .rangenav{display:flex;align-items:center;gap:10px}.monthly .rangenav h2{font-size:1.8rem}
+.mo-row{display:grid;grid-template-columns:minmax(0,1.2fr) 120px minmax(0,1fr);gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.mo-bar{display:block;height:6px;background:var(--line);border-radius:3px;overflow:hidden}.mo-bar span{display:block;height:100%;background:var(--accent)}
+.rv-tg{margin:0 0 14px}.rv-tg .seg.big button{padding:6px 16px}
+@media (max-width:760px){.ik-wrap{grid-template-columns:1fr}.letter{padding:20px 18px}.mo-row{grid-template-columns:1fr 90px}.mo-row .mo-bar{grid-column:1/-1}}
 </style>
 <aside id="side" aria-label="Navigation"></aside>
 <div id="scrim" data-act="side-close" hidden></div>
@@ -950,6 +977,7 @@ body.stuck-on main{margin-right:380px}
 <script src="mind.js"></script>
 <script src="reflect.js"></script>
 <script src="adapt.js"></script>
+<script src="explore.js"></script>
 <script src="novel.js"></script>
 <script src="artwin.js"></script>
 <script src="main.js"></script>

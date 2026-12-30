@@ -73,8 +73,9 @@ function viewGoals(){
   const nG=S.goals.items.filter(g=>!g.archived&&!g.done).length, nx=allDeadlines().find(d=>d.official&&d.date>=today()), risky=allDeadlines().filter(d=>d.official&&d.date>=today()&&daysBetween(today(),d.date)<=30&&["risk","noplan"].includes(deadlineRisk(d).level)).length;
   return `<div class="page goals">${pageHero("Goals & deadlines",`${plural(nG,"active goal")}${nx?` · next deadline ${parseD(nx.date).toLocaleDateString("en-US",{month:"short",day:"numeric"})}`:""}`)}
     ${pageBanner(`<span class="eyebrow">Next 30 days</span><span class="bsub">${risky?`<b>${plural(risky,"deadline")}</b> at risk or without preparation`:"Nothing at risk"}</span>${tabSeg([["overview","Overview"],["deadlines","Deadlines"],["reflection","Reflection"],["review","Weekly review"],["memory","Memory"]],tab,"goals-tab")}`)}
-    ${tab==="deadlines"?viewDeadlines():tab==="timeline"?plannerTimeline():tab==="reflection"?viewReflection():tab==="review"?`<div class="rv-emb">${viewReview()}</div>`:tab==="memory"?viewMemory():viewGoalList()}</div>`;
+    ${tab==="deadlines"?viewDeadlines():tab==="timeline"?plannerTimeline():tab==="reflection"?viewReflection():tab==="review"?`<div class="rv-emb"><div class="rv-tg">${tabSeg([["w","Weekly"],["m","Monthly"]],ui.rvMonthly?"m":"w","rv-mode")}</div>${ui.rvMonthly?viewMonthly():viewReview()}</div>`:tab==="memory"?viewMemory():viewGoalList()}</div>`;
 }
+ACT["rv-mode"]=el=>{ui.rvMonthly=el.dataset.v==="m";render();};
 ACT["goals-tab"]=el=>{ui.goalsTab=el.dataset.v;if(el.dataset.v==="reflection")ui.refSec=null;saveUi();render();};
 function viewGoalList(){
   const gs=S.goals.items.filter(g=>!g.archived), act=gs.filter(g=>!g.done), done=gs.filter(g=>g.done);

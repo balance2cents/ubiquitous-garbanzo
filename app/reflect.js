@@ -3,6 +3,7 @@
 
 const lakeArt=()=>`<svg class="ref-art" viewBox="0 0 320 90" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linejoin="round"><path d="M0 62 L48 30 L70 44 L104 14 L140 46 L162 34 L206 60"/><path d="M150 62 L196 24 L222 40 L250 18 L290 50 L320 40"/><path d="M96 22 l8-8 8 9 M244 24 l6-6 7 8" stroke-width=".8"/><path d="M0 66 H320" /><path d="M20 72 H90 M120 72 H210 M232 72 H300 M48 78 H150 M178 78 H262 M80 84 H200" stroke-width=".6" opacity=".7"/></g></svg>`;
 const notebookArt=()=>`<svg class="ref-art sm" viewBox="0 0 120 60" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1"><path d="M10 10 h44 q6 0 6 6 v34 q0-5-6-5 H10z M110 10 H66 q-6 0-6 6 v34 q0-5 6-5 h44z"/><path d="M18 20h30M18 27h30M18 34h24M72 20h30M72 27h30M72 34h20" stroke-width=".6"/></g></svg>`;
+const letterArt=()=>`<svg class="ref-art sm" viewBox="0 0 120 60" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1"><rect x="14" y="10" width="80" height="44" rx="2"/><path d="M14 12 L54 38 L94 12"/><path d="M98 16 q8 10 2 26" stroke-width=".7"/><path d="M24 48 h22" stroke-width=".6"/></g></svg>`;
 const refBack=()=>`<button class="lnk ref-back" data-act="ref-sec" data-v="">← Reflection</button>`;
 ACT["ref-sec"]=el=>{ui.refSec=el.dataset.v||null;if(el.dataset.key)ui.coreKey=el.dataset.key;ui.goalsTab="reflection";if(ui.route.view!=="goals")ui.route={view:"goals"};saveUi();render();window.scrollTo(0,0);};
 function goReflect(sec,extra){ui.goalsTab="reflection";ui.refSec=sec;Object.assign(ui,extra||{});go({view:"goals"});}
@@ -12,6 +13,9 @@ function viewReflection(){
   if(ui.refSec==="journal")return viewJournal();
   if(ui.refSec==="direction")return viewDirection();
   if(ui.refSec==="core"&&ui.coreKey)return viewCore(ui.coreKey);
+  if(ui.refSec==="ikigai")return viewIkigai();
+  if(ui.refSec==="future")return viewFuture();
+  if(ui.refSec==="letters")return viewLetters();
   const ok=mindOk(), d=M.direction, ents=journalList().slice(0,3), cores=Object.keys(M.C).filter(k=>coreTitle(k));
   const gs=activeGoals(), byState=k=>gs.filter(g=>goalState(g)===k);
   const sec=(k,title,body,short)=>`<details class="ref-sec" ${ui.expanded["ref-"+k]===false?"":"open"} data-tg="ref-${k}"><summary><h3>${title}</h3>${short||""}</summary><div class="ref-body">${body}</div></details>`;
@@ -24,9 +28,12 @@ function viewReflection(){
     ${sec("core","Emotional core",`${notebookArt()}<p class="muted small">Why a goal or project matters to you, what scares you about it, and what to read when you want to quit. Private, and nothing is required.</p>
         ${cores.length?`<div class="core-list">${cores.map(k=>`<button class="core-li" data-act="ref-sec" data-v="core" data-key="${k}"><b>${esc(coreTitle(k))}</b><small>${M.C[k].updated?"edited "+fmt(iso(new Date(M.C[k].updated))):""}</small></button>`).join("")}</div>`:""}
         <label class="inline">Open the emotional core for <select data-ch="core-pick" ${ok?"":"disabled"}><option value="">Choose a goal or project…</option>${coreOptions()}</select></label>`)}
+    ${sec("ikigai","Ikigai map",`<div class="ik-mini">${ikSvg(true)}<div><p class="muted small">What you love, what you're good at, what could help others, what could pay. Look for overlaps and turn them into small experiments.</p><p class="small">${M.ikigai.items.length?`${plural(M.ikigai.items.length,"entry").replace("entrys","entries")} · ${plural(M.ikigai.links.length,"connection")}`:""}</p><button class="btn sm" data-act="ref-sec" data-v="ikigai" ${ok?"":"disabled"}>${M.ikigai.items.length?"Open the map":"Start the map"}</button></div></div>`,`<button class="lnk sm" data-act="ref-sec" data-v="ikigai">Open</button>`)}
+    ${sec("future","An ordinary Tuesday",`<p class="muted small">An ordinary day in a life you'd want, 1 to 10 years out. Keep as many versions as you like.</p>${M.futures.list.slice(0,3).map(x=>`<button class="core-li" data-act="fut-go" data-id="${x.id}"><b>${esc(x.title||"Untitled future")}</b><small>${x.horizon} year${x.horizon>1?"s":""} out</small></button>`).join("")}<div class="row-btns"><button class="btn sm" data-act="ref-sec" data-v="future" ${ok?"":"disabled"}>${M.futures.list.length?"All futures":"Imagine one"}</button></div>`,`<button class="lnk sm" data-act="ref-sec" data-v="future">Open</button>`)}
+    ${sec("letters","Letters to myself",`${letterArt()}<p class="muted small">Messages for specific moments: when you feel behind, want to quit, or forget why you started. Shown exactly as you wrote them.</p><p class="small">${M.letters.list.length?plural(M.letters.list.length,"letter")+(M.letters.list.some(sealed)?` · ${M.letters.list.filter(sealed).length} sealed`:""):""}</p><div class="row-btns"><button class="btn sm" data-act="ref-sec" data-v="letters" ${ok?"":"disabled"}>${M.letters.list.length?"Open letters":"Write the first one"}</button></div>`,`<button class="lnk sm" data-act="ref-sec" data-v="letters">Open</button>`)}
     ${sec("journal","Reflection journal",`${ents.length?ents.map(e=>`<button class="j-li" data-act="j-open" data-id="${e.id}"><span class="j-d">${fmt(e.date||today())}</span><span class="j-x">${esc(e.title||clip(e.text,90)||"Empty entry")}</span>${e.analysis?`<span class="tag-ai">AI</span>`:""}</button>`).join(""):`<p class="muted">Open it, write, done. It saves as you type. No moods, tags or forms.</p>`}
         <div class="row-btns"><button class="btn sm" data-act="j-new" ${ok?"":"disabled"}>New entry</button>${journalList().length?`<button class="btn sm" data-act="ref-sec" data-v="journal">All entries · ${journalList().length}</button>`:""}</div>`,`<button class="lnk sm" data-act="ref-sec" data-v="journal">Open</button>`)}
-    <div class="ref-next"><span class="eyebrow">Coming in the next update</span><span>Ikigai map</span><span>An ordinary Tuesday (future life)</span><span>Letters to myself</span><span>Monthly review</span></div>
+    <div class="ref-next"><span class="eyebrow">Also</span><button class="lnk" data-act="mo-go">Monthly review →</button></div>
   </div>`;
 }
 document.addEventListener("toggle",ev=>{const d=ev.target;if(d.dataset&&d.dataset.tg){ui.expanded[d.dataset.tg]=d.open;saveUi();}},true);
@@ -347,7 +354,7 @@ ACT["cpk-mem"]=el=>{const p=ui.corePicks,s=p&&p.list[Number(el.dataset.i)];if(!s
 
 /* ---------- I'm stuck panel ---------- */
 ACT["stuck-open"]=el=>{const d=el&&el.dataset||{};
-  ui.stuck={open:true,ctx:stuckDetect({folder:d.folder||null,goal:d.goal||null,block:d.block||null,date:d.d||null}),obstacle:null,text:"",busy:false,res:null,err:null,prev:[],logId:null,resched:addDays(today(),1)};
+  ui.stuckLetter=null; ui.stuck={open:true,ctx:stuckDetect({folder:d.folder||null,goal:d.goal||null,block:d.block||null,date:d.d||null}),obstacle:null,text:"",busy:false,res:null,err:null,prev:[],logId:null,resched:addDays(today(),1)};
   ui.aiOpen=false;render();};
 ACT["stuck-close"]=()=>{if(ui.stuck)ui.stuck.open=false;render();};
 ACT["stuck-obs"]=el=>{const s=ui.stuck;s.obstacle=s.obstacle===el.dataset.v?null:el.dataset.v;renderStuck();};
@@ -407,6 +414,7 @@ function renderStuck(){
       <button class="btn primary" data-act="stuck-go">Give me one thing to do</button>
       ${M.settings.memoryOn&&mindOk()?`<p class="muted small">Uses your relevant memories and what helped before.</p>`:""}`:""}
     ${s.busy?`<p class="muted">Thinking about your situation…</p>`:""}
+    ${!s.busy?stuckLetter(s):""}
     ${showQuit&&!s.busy?`<blockquote class="cq quit"><small class="muted">You wrote this for days like this:</small><br>“${esc(core.quit)}”</blockquote>`:""}
     ${r&&!s.busy?`<div class="st-res"><span class="badge">${KIND[r.kind]}</span>${r.ai?`<span class="tag-ai">AI</span>`:`${ruleTag}<span class="muted small"> AI unavailable: a simple rule-based suggestion.</span>`}
         <h3>${esc(r.title)}</h3>${r.why?`<p>${esc(r.why)}</p>`:""}${r.steps?`<p class="st-steps">${esc(r.steps)}</p>`:""}
@@ -426,3 +434,5 @@ function stuckFeedback(s){if(!s.logId)return "";
 // Today: one quiet line asking about the last exercise
 function stuckNudge(){if(!mindOk())return "";const x=(M.stuck.log||[]).find(y=>!y.outcome&&y.action&&y.action!=="leave"&&Date.now()-y.at<3*864e5&&Date.now()-y.at>20*60*1000);if(!x)return "";
   return `<div class="st-nudge small"><span>Did “${esc(x.title)}” help?</span>${[["yes","Helped"],["partly","Partly"],["no","No"],["wrong","Wrong suggestion"]].map(([k,l])=>`<button class="btn xs" data-act="stuck-fb" data-id="${x.id}" data-v="${k}">${l}</button>`).join("")}</div>`;}
+ACT["fut-go"]=el=>goReflect("future",{futId:el.dataset.id});
+ACT["mo-go"]=()=>{ui.goalsTab="review";ui.rvMonthly=true;go({view:"goals"});};

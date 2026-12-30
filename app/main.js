@@ -293,6 +293,8 @@ function aiTools(){return [
     execute:i=>{if(!mindOk())throw new Error("private storage unavailable");const t=clip(String(i.text||""),280);if(!t)throw new Error("empty");if(memBlocked(t))return "The person asked not to remember this.";
       const tmp=validDate(i.temporary_until)?i.temporary_until:null;
       aiPending={description:"Remember this?",lines:[t+" ("+(MEM_CAT[i.category]||"Lessons learned")+(tmp?", until "+tmp:"")+")"],run:()=>memAdd({text:t,cat:i.category,origin:"stated",confidence:"medium",term:tmp?"temp":"long",review:tmp,src:{type:"manual",label:"Assistant"}})};renderAi();return "Staged. Waiting for the person to confirm.";}},
+  {name:"open_letter",description:"Open one of the letters the person wrote to themselves (by id from the list), so they can read it in the app. You never see or repeat its text.",inputSchema:{type:"object",properties:{letter_id:{type:"string"}},required:["letter_id"]},
+    execute:i=>{const l=mindOk()&&letById(String(i.letter_id));if(!l||sealed(l))throw new Error("no such letter, or it's sealed");ui.letId=l.id;ui.letEdit=false;letterRead(l.id);ui.goalsTab="reflection";ui.refSec="letters";ui.route={view:"goals"};saveUi();render();return "Opened for them.";}},
   {name:"search",description:"Search tasks, notes and folders by text. Returns ids and titles.",inputSchema:{type:"object",properties:{query:{type:"string"}},required:["query"]},
     execute:i=>{const q=String(i.query||"").toLowerCase();return {tasks:S.tasks.items.filter(t=>t.text.toLowerCase().includes(q)).slice(0,15).map(t=>({id:t.id,text:t.text,done:!!t.done,folder:fLabel(taskFolder(t))})),notes:Object.values(N).filter(n=>!n.archived&&((n.title||"")+" "+stripHtml(n.html)).toLowerCase().includes(q)).slice(0,8).map(n=>({id:n.id,title:n.title,excerpt:stripHtml(n.html).slice(0,300)})),folders:FOLD().filter(f=>f.name.toLowerCase().includes(q)).map(f=>f.name)};}}
 ];}
@@ -301,6 +303,7 @@ function aiMindContext(mems){
   const L=[]; if(mems.length){L.push("<approved_memories>");mems.forEach(m=>L.push(memLine(m)));L.push("</approved_memories>");}
   const gs=activeGoals().filter(g=>g.why||g.nextAction||g.minimum||g.state);if(gs.length){L.push("<goal_reasons>");gs.slice(0,10).forEach(g=>L.push(goalCtxLine(g)));L.push("</goal_reasons>");}
   if(typeof M!=="undefined"&&mindOk()&&M.settings.memoryOn){const ok=(M.stuck.log||[]).filter(x=>x.outcome==="yes"||x.outcome==="partly").slice(0,4);if(ok.length){L.push("<what_helped_when_stuck>");ok.forEach(x=>L.push(`- "${dataSafe(x.approach||x.title)}" for "${OBST[x.obstacle]||x.obstacle}"${x.folder?" in "+fLabel(x.folder):""} (${x.outcome==="yes"?"helped":"partly helped"})`));L.push("</what_helped_when_stuck>");}}
+  if(typeof M!=="undefined"&&mindOk()){const ls=M.letters.list.filter(l=>!sealed(l)&&(l.text||"").trim());if(ls.length){L.push("<letters_they_wrote_to_themselves> (titles only; you can't see the text. You may suggest opening one with open_letter when it clearly fits. Never quote, paraphrase or invent their content.)");ls.slice(0,12).forEach(l=>L.push(`- [${l.id}] ${dataSafe(l.occasion==="custom"&&l.title?l.title:LETTER_OCC_MAP[l.occasion]||"Letter")}${l.folder?" (about "+fLabel(l.folder)+")":""}`));L.push("</letters_they_wrote_to_themselves>");}}
   return L.length?"\n\n"+L.join("\n"):"";
 }
 async function aiSend(){

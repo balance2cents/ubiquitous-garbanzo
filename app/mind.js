@@ -6,8 +6,8 @@
 
 const MEM_CATS=[["values","Personal values"],["goals","Goals & ambitions"],["prefs","Preferences"],["patterns","Working patterns"],["obstacles","Obstacles"],["strategies","Effective strategies"],["motivation","Motivation"],["project","Project knowledge"],["temporary","Temporary circumstances"],["lessons","Lessons learned"]];
 const MEM_CAT=Object.fromEntries(MEM_CATS);
-const MIND_DOCS={memory:{items:[],blocked:[]},settings:{memoryOn:true,autoAnalyze:false},direction:{text:"",versions:[],answers:{},ai:null,updated:null},stuck:{log:[]}};
-const M={state:"connecting",uid:null,db:null,J:{},C:{},W:{},memory:clone(MIND_DOCS.memory),settings:clone(MIND_DOCS.settings),direction:clone(MIND_DOCS.direction),stuck:clone(MIND_DOCS.stuck)};
+const MIND_DOCS={memory:{items:[],blocked:[]},settings:{memoryOn:true,autoAnalyze:false},direction:{text:"",versions:[],answers:{},ai:null,updated:null},stuck:{log:[]},ikigai:{items:[],links:[],ai:null},futures:{list:[]},letters:{list:[]},months:{}};
+const M=Object.assign({state:"connecting",uid:null,db:null,J:{},C:{},W:{}},clone(MIND_DOCS));
 const mindDirty=new Set(), mTimers={}, mChains={}, mVer={};
 let mindErr=false, mindTrash=null;
 
@@ -16,7 +16,13 @@ const mCol=()=>"data/users/"+M.uid;
 function mBody(id){if(id.startsWith("j-"))return M.J[id.slice(2)];if(id.startsWith("c-"))return M.C[id.slice(2)];if(id.startsWith("w-"))return M.W[id.slice(2)];return M[id];}
 const mindOk=()=>M.state==="ready";
 function mLocalKey(){return "fourlanes.mind."+M.uid;}
-function mLocal(){if(!M.uid)return;try{localStorage.setItem(mLocalKey(),JSON.stringify({J:M.J,C:M.C,W:M.W,memory:M.memory,settings:M.settings,direction:M.direction,stuck:M.stuck,pending:[...mindDirty]}));}catch(e){}}
+// The device copy holds ONLY writes that haven't been confirmed by your account yet (null = a pending delete).
+// It stays small however much you write, and keeps as little private text on the device as possible.
+function mLocal(){if(!M.uid)return;try{const docs={};mindDirty.forEach(id=>{const b=mBody(id);docs[id]=b===undefined?null:b;});localStorage.setItem(mLocalKey(),JSON.stringify({v:2,docs}));}catch(e){}}
+function mSetBody(id,b){
+  if(id.startsWith("j-")||id.startsWith("c-")||id.startsWith("w-")){const map=id[0]==="j"?M.J:id[0]==="c"?M.C:M.W,k=id.slice(2);if(b==null)delete map[k];else map[k]=b;return;}
+  if(MIND_DOCS[id])M[id]=b==null?clone(MIND_DOCS[id]):deepMerge(MIND_DOCS[id],b);
+}
 // Queue a private document for saving. Refuses (returns false) when private storage isn't ready.
 function mSave(id){
   if(!mindOk()){toast("Private storage isn't available here, so this wasn't saved.");return false;}
@@ -54,7 +60,10 @@ async function mindConnect(d){
   M.uid=id; M.db=d;
   // device copy first, so unsynced writing from a lost connection is never dropped
   let pending=[];
-  try{const c=JSON.parse(localStorage.getItem(mLocalKey())||"null");if(c){pending=c.pending||[];Object.assign(M,{J:c.J||{},C:c.C||{},W:c.W||{}});for(const k of Object.keys(MIND_DOCS))if(c[k])M[k]=deepMerge(MIND_DOCS[k],c[k]);}}catch(e){}
+  try{const c=JSON.parse(localStorage.getItem(mLocalKey())||"null");
+    if(c&&c.v===2)Object.entries(c.docs||{}).forEach(([id,b])=>{mSetBody(id,b);pending.push(id);});
+    else if(c)(c.pending||[]).forEach(id=>{const src=id.startsWith("j-")?(c.J||{})[id.slice(2)]:id.startsWith("c-")?(c.C||{})[id.slice(2)]:id.startsWith("w-")?(c.W||{})[id.slice(2)]:c[id];mSetBody(id,src===undefined?null:src);pending.push(id);}); // older full-copy format
+  }catch(e){}
   pending.forEach(id=>{mindDirty.add(id);mVer[id]=(mVer[id]||0)+1;}); // protect unsynced device writes from the first snapshot
   let first=true;
   d.collection(mCol()).onSnapshot(snap=>{
@@ -275,7 +284,7 @@ function cleanStuck(r,info){
 }
 
 /* ---------- export / import ---------- */
-function mindExportData(){return {app:"four-lanes-mind",version:1,exported:new Date().toISOString(),journal:Object.values(M.J),cores:M.C,reviews:M.W,memory:M.memory,direction:M.direction,stuck:M.stuck,settings:M.settings};}
+function mindExportData(){return {app:"four-lanes-mind",version:2,exported:new Date().toISOString(),journal:Object.values(M.J),cores:M.C,reviews:M.W,memory:M.memory,direction:M.direction,stuck:M.stuck,settings:M.settings,ikigai:M.ikigai,futures:M.futures,letters:M.letters,months:M.months};}
 ACT["mind-export"]=async()=>{
   const data=JSON.stringify(mindExportData(),null,1), name=`four-lanes-reflection-${today()}.json`;
   let dl=null;try{dl=window.claude&&window.claude.use?await window.claude.use("downloads"):null;}catch(e){}
@@ -285,8 +294,15 @@ ACT["mind-export"]=async()=>{
 CH["mind-import"]=el=>{const f=el.files&&el.files[0];el.value="";if(!f||!mindOk())return;f.text().then(t=>{let j;try{j=JSON.parse(t);}catch(e){toast("That file isn't valid JSON.");return;}
   if(!j||j.app!=="four-lanes-mind"){toast("That isn't a Four Lanes reflection export.");return;}
   const jn=arr(j.journal,5000).filter(x=>isObj(x)&&x.id&&!M.J[x.id]), mm=arr(j.memory&&j.memory.items,5000).filter(x=>isObj(x)&&x.id&&!memById(x.id)), cs=Object.keys(isObj(j.cores)?j.cores:{}).filter(k=>!M.C[k]), ws=Object.keys(isObj(j.reviews)?j.reviews:{}).filter(k=>!M.W[k]);
-  if(!jn.length&&!mm.length&&!cs.length&&!ws.length){toast("Nothing new in that file. Everything in it is already here.");return;}
-  confirmBox("Import reflection data?",`Adds ${plural(jn.length,"journal entry").replace("entrys","entries")}, ${plural(mm.length,"memory").replace("memorys","memories")} and ${plural(cs.length,"emotional core")}. Nothing you already have is changed or replaced.`,"Import",()=>{
+  const newIn=(list,have)=>arr(list,5000).filter(x=>isObj(x)&&x.id&&!have.some(y=>y.id===x.id));
+  const ik=newIn(j.ikigai&&j.ikigai.items,M.ikigai.items), il=newIn(j.ikigai&&j.ikigai.links,M.ikigai.links), fu=newIn(j.futures&&j.futures.list,M.futures.list), le=newIn(j.letters&&j.letters.list,M.letters.list), mo=Object.keys(isObj(j.months)?j.months:{}).filter(k=>!M.months[k]);
+  const extra=ik.length+il.length+fu.length+le.length+mo.length;
+  if(!jn.length&&!mm.length&&!cs.length&&!ws.length&&!extra){toast("Nothing new in that file. Everything in it is already here.");return;}
+  confirmBox("Import reflection data?",`Adds ${plural(jn.length,"journal entry").replace("entrys","entries")}, ${plural(mm.length,"memory").replace("memorys","memories")}, ${plural(cs.length,"emotional core")}${extra?` and ${extra} Ikigai, future, letter or monthly items`:""}. Nothing you already have is changed or replaced.`,"Import",()=>{
     jn.forEach(x=>{M.J[x.id]=x;mSave("j-"+x.id);}); cs.forEach(k=>{M.C[k]=j.cores[k];mSave("c-"+k);}); ws.forEach(k=>{M.W[k]=j.reviews[k];mSave("w-"+k);});
+    if(ik.length||il.length){M.ikigai.items=M.ikigai.items.concat(ik);M.ikigai.links=M.ikigai.links.concat(il);mSave("ikigai");}
+    if(fu.length){M.futures.list=M.futures.list.concat(fu);mSave("futures");}
+    if(le.length){M.letters.list=M.letters.list.concat(le);mSave("letters");}
+    if(mo.length){mo.forEach(k=>M.months[k]=j.months[k]);mSave("months");}
     if(mm.length){M.memory.items=M.memory.items.concat(mm);mSave("memory");}
     render();toast("Imported.");});});};

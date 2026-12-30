@@ -906,6 +906,15 @@ body.stuck-on main{margin-right:380px}
   .prio-row{flex-wrap:wrap}#stuck-top{display:none}
 }
 @media (min-width:761px){.jr .only-m{display:none}}
+.bwhy{margin-top:2px}.bwhy summary{font-size:.75rem;color:var(--muted)}.bwhy summary::before{font-size:.6rem}.bwhy p{font-size:.82rem;margin:2px 0 4px;color:var(--ink2)}
+.ideas .idea{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.idea-x{display:flex;flex-direction:column;min-width:0}.idea-x small{font-size:.8rem}
+.ideas h4{font-family:var(--sans);font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:14px 0 4px;display:flex;gap:6px;align-items:center}
+.adj-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.adj-row>div{display:flex;flex-direction:column;min-width:0}.adj-row small{font-size:.8rem}
+.wr-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 22px}
+.wr-3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:10px 0}.wr-l p{margin:4px 0 0}
+@media (max-width:760px){.wr-grid,.wr-3{grid-template-columns:1fr}.adj-row,.ideas .idea{flex-wrap:wrap}}
 </style>
 <aside id="side" aria-label="Navigation"></aside>
 <div id="scrim" data-act="side-close" hidden></div>
@@ -940,6 +949,7 @@ body.stuck-on main{margin-right:380px}
 <script src="views5.js"></script>
 <script src="mind.js"></script>
 <script src="reflect.js"></script>
+<script src="adapt.js"></script>
 <script src="novel.js"></script>
 <script src="artwin.js"></script>
 <script src="main.js"></script>

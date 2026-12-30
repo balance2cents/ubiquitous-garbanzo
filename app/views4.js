@@ -121,9 +121,11 @@ function viewToday(){
       ${sug?`<span class="sug">Suggested: <b>${esc(fLabel(sug.folder))}</b> <span class="muted">· ${esc(sug.why)}</span> <button class="btn xs" data-act="use-sug" data-id="${sug.folder}" data-d="${t}">Use</button></span>`:""}
     </div>
     ${focusF&&platformsFor(focusF).length?`<div class="qk-today"><span class="eyebrow">Quick access</span>${platformsFor(focusF).map(m=>`<a class="btn sm plat" href="${esc(safeUrl(m.url))}" target="_blank" rel="noopener" data-act="mat-open" data-id="${m.id}">◎ ${esc(m.title)} ↗</a>`).join("")}</div>`:""}
-    ${isT?stuckNudge():""}
+    ${isT?stuckNudge()+missedNotice():""}
+    ${adjPanel()}
     ${ui.replanOpen&&isT?`<section class="sec notice">${replanPanel(t)}</section>`:""}
-    ${planned>cap*1.15&&cap>0?`<p class="warn">Planned ${hm(planned)} against ${hm(cap)} of realistic focus time. Trim or replan.</p>`:""}
+    ${planned>cap*1.15&&cap>0?`<p class="warn">Planned ${hm(planned)} against ${hm(cap)} of realistic focus time. ${ui.adj&&ui.adj.kind==="trim"?"":`<button class="btn xs" data-act="adj-trim" data-d="${t}">Show what to cut</button>`}</p>`:""}
+    ${focusIdeas(t)}
     <div class="addbar">${ic("plus")}<input placeholder="Add a task, note or idea…${isT?"":" (goes on "+esc(rel===1?"tomorrow":fmtLong(t))+")"}" data-enter="day-cap-add" data-d="${t}" data-fk="day-cap-add">${ic("ret","muted")}</div>
     <div class="cols">
       <div class="col-main">
@@ -195,7 +197,7 @@ function schedBlock(b,date,isNext){
   return `<div ${movable?`data-mv="${b.id}" data-d="${date}"`:""} class="srow blk ${movable?"movable":""} ${ui.fresh&&ui.fresh.has(b.id)?"fresh":""} ${b.done?"done":""} ${past&&!running?"missed":""} ${isNext?"next":""} ${running?"is-running"+(ui.timer.pausedAt?" is-paused":""):""}" style="--c:${f?fColor(f):`var(--${b.lane||"other"})`}">
     <span class="stime">${movable?`<span class="grip" data-grip="${b.id}" title="Drag to reorder" aria-hidden="true">⋮⋮</span>`:""}${b.start}</span>
     <button class="ck ${b.done?"on":""}" data-act="${b.done?"blk-undone":"blk-done"}" data-d="${date}" data-id="${b.id}" aria-label="${b.done?"Mark not done":"Mark done"}"></button>
-    <div class="sbody"><b>${b.locked?"🔒 ":""}${esc(blockTitle(b))}</b><small>${b.done&&b.actual?`<span class="logged ${b.actualSec?(b.actualSec/60>blockMin(b)?"over":"under"):""}">✓ logged ${b.actualSec?fmtSec(b.actualSec):hm(b.actual)} of ${hm(blockMin(b))} planned</span>`:hm(blockMin(b))}${f?` · <span class="fdot" style="background:${f?fColor(f):"var(--faint)"}"></span>${esc(fLabel(f))}`:""}${b.gen?" · auto-planned":""}${past?` · <span class="late">missed</span>`:""}${false?"":!b.done&&b.logged?` · ${hm(b.logged)} logged so far`:""}</small></div>
+    <div class="sbody"><b>${b.locked?"🔒 ":""}${esc(blockTitle(b))}</b><small>${b.done&&b.actual?`<span class="logged ${b.actualSec?(b.actualSec/60>blockMin(b)?"over":"under"):""}">✓ logged ${b.actualSec?fmtSec(b.actualSec):hm(b.actual)} of ${hm(blockMin(b))} planned</span>`:hm(blockMin(b))}${f?` · <span class="fdot" style="background:${f?fColor(f):"var(--faint)"}"></span>${esc(fLabel(f))}`:""}${b.gen?" · auto-planned":""}${past?` · <span class="late">missed</span>`:""}${false?"":!b.done&&b.logged?` · ${hm(b.logged)} logged so far`:""}</small>${whyBlock(b,date)}</div>
     <div class="sacts">${running?`<button class="btn start running" data-act="timer-stop">■ Stop, done &amp; log <span class="js-timer">${timerClock()}</span></button>${ui.timer.pausedAt?`<button class="btn sm" data-act="timer-resume">${ic("play")} Resume</button>`:`<button class="btn sm" data-act="timer-pause">❚❚ Pause</button>`}<button class="btn xs" data-act="timer-cancel">Discard</button>`
         :!b.done&&date===today()?`<button class="btn ${isNext?"start":"sm"}" data-act="blk-start" data-d="${date}" data-id="${b.id}">${ic("play")} Start</button>`:""}
       ${plats.map(p=>`<a class="btn sm" href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener" data-act="mat-open" data-id="${p.id}">${esc(p.title)} ↗</a>`).join("")}

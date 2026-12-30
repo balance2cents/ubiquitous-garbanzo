@@ -148,25 +148,27 @@ function analysisView(e){
     <p class="muted small an-src">Based on this entry${a.used.entries.length?`, ${plural(a.used.entries.length,"earlier entry").replace("entrys","entries")} (${a.used.entries.map(entLink).join(", ")})`:""}${a.used.memories.length?` and ${plural(a.used.memories.length,"saved memory").replace("memorys","memories")}`:""}. Private entries are never included.</p>
   </details></section>`;
 }
-function memProposal(e,m,i){
+function memProposal(e,m,i,h){const H=h?` data-h="${h}"`:"";
   if(m.status==="saved")return `<div class="memp done"><span>✓ Saved: ${esc(m.text)}</span></div>`;
   if(m.status==="dismissed"||m.status==="blocked")return "";
   const up=m.updates&&memById(m.updates);
-  return `<div class="memp"><textarea rows="2" data-in="memp-t" data-id="${e.id}" data-i="${i}">${esc(m.text)}</textarea>
-    <div class="memp-m"><select class="sm" data-ch="memp-c" data-id="${e.id}" data-i="${i}">${MEM_CATS.map(([k,l])=>`<option value="${k}" ${m.category===k?"selected":""}>${l}</option>`).join("")}</select>
+  return `<div class="memp"><textarea rows="2" data-in="memp-t" data-id="${e.id}" data-i="${i}"${H}>${esc(m.text)}</textarea>
+    <div class="memp-m"><select class="sm" data-ch="memp-c" data-id="${e.id}" data-i="${i}"${H}>${MEM_CATS.map(([k,l])=>`<option value="${k}" ${m.category===k?"selected":""}>${l}</option>`).join("")}</select>
       <span class="badge">${m.origin==="stated"?"You said this":"Interpretation"}</span><span class="badge">${m.confidence} confidence</span>${m.term==="temp"?`<span class="badge">Temporary${m.review?" · review "+fmt(m.review):""}</span>`:""}${m.sensitive?`<span class="badge warn-b">Sensitive</span>`:""}</div>
     ${up?`<p class="muted small">Updates an existing memory: “${esc(up.text)}”</p>`:""}${m.evidence?`<p class="muted small">Because: ${esc(m.evidence)}</p>`:""}
-    <div class="row-btns"><button class="btn xs primary" data-act="memp-save" data-id="${e.id}" data-i="${i}">${up?"Update memory":"Save"}</button><button class="btn xs" data-act="memp-x" data-id="${e.id}" data-i="${i}" data-v="dismissed">Dismiss</button><button class="btn xs" data-act="memp-x" data-id="${e.id}" data-i="${i}" data-v="blocked" title="Dismiss and don't suggest this again">Don't remember this</button></div></div>`;
+    <div class="row-btns"><button class="btn xs primary" data-act="memp-save" data-id="${e.id}" data-i="${i}"${H}>${up?"Update memory":"Save"}</button><button class="btn xs" data-act="memp-x" data-id="${e.id}" data-i="${i}" data-v="dismissed"${H}>Dismiss</button><button class="btn xs" data-act="memp-x" data-id="${e.id}" data-i="${i}" data-v="blocked"${H} title="Dismiss and don't suggest this again">Don't remember this</button></div></div>`;
 }
-const mprop=(el)=>{const e=M.J[el.dataset.id];return e&&e.analysis&&e.analysis.r.memories[Number(el.dataset.i)];};
-INP["memp-t"]=el=>{const m=mprop(el);if(m){m.text=el.value;mSave("j-"+el.dataset.id);}};
-CH["memp-c"]=el=>{const m=mprop(el);if(m){m.category=el.value;mSave("j-"+el.dataset.id);}};
-ACT["memp-save"]=el=>{const e=M.J[el.dataset.id],m=mprop(el);if(!e||!m||!mindOk())return;
+// proposals live on a journal entry, or (data-h="w:<week>") on a weekly review
+const mpDoc=el=>el.dataset.h&&el.dataset.h.startsWith("w:")?"w-"+el.dataset.h.slice(2):"j-"+el.dataset.id;
+const mprop=(el)=>{if(el.dataset.h&&el.dataset.h.startsWith("w:")){const w=M.W[el.dataset.h.slice(2)];return w&&w.ai&&w.ai.r.memories[Number(el.dataset.i)];}const e=M.J[el.dataset.id];return e&&e.analysis&&e.analysis.r.memories[Number(el.dataset.i)];};
+INP["memp-t"]=el=>{const m=mprop(el);if(m){m.text=el.value;mSave(mpDoc(el));}};
+CH["memp-c"]=el=>{const m=mprop(el);if(m){m.category=el.value;mSave(mpDoc(el));}};
+ACT["memp-save"]=el=>{const wk=el.dataset.h&&el.dataset.h.startsWith("w:")?el.dataset.h.slice(2):null;const e=wk?{id:wk,title:"Week of "+fmt(wk),folder:null,goal:null,date:wk}:M.J[el.dataset.id],m=mprop(el);if(!e||!m||!mindOk())return;
   const up=m.updates&&memById(m.updates);
   if(up){up.history=[{text:up.text,at:today()}].concat(up.history||[]).slice(0,5);up.text=clip(m.text,280);up.cat=m.category;up.confirmed=today();up.evidence=m.evidence||up.evidence;up.approved=true;mSave("memory");}
-  else{const n=memAdd({text:m.text,cat:m.category,origin:m.origin,confidence:m.confidence,term:m.term,review:m.review,sensitive:m.sensitive,evidence:m.evidence,src:{type:"journal",id:e.id,label:e.title||fmt(e.date||today())},folders:e.folder?[e.folder]:[],goals:e.goal?[e.goal]:[]});if(!n)return;}
-  m.status="saved";mSave("j-"+e.id);render();toast(up?"Memory updated.":"Saved to memory.");};
-ACT["memp-x"]=el=>{const m=mprop(el);if(!m)return;m.status=el.dataset.v;if(el.dataset.v==="blocked"){M.memory.blocked=(M.memory.blocked||[]).concat({text:m.text,at:today()});mSave("memory");}mSave("j-"+el.dataset.id);render();};
+  else{const n=memAdd({text:m.text,cat:m.category,origin:m.origin,confidence:m.confidence,term:m.term,review:m.review,sensitive:m.sensitive,evidence:m.evidence,src:wk?{type:"review",id:wk,label:"Weekly review "+fmt(wk)}:{type:"journal",id:e.id,label:e.title||fmt(e.date||today())},folders:e.folder?[e.folder]:[],goals:e.goal?[e.goal]:[]});if(!n)return;}
+  m.status="saved";mSave(mpDoc(el));render();toast(up?"Memory updated.":"Saved to memory.");};
+ACT["memp-x"]=el=>{const m=mprop(el);if(!m)return;m.status=el.dataset.v;if(el.dataset.v==="blocked"){M.memory.blocked=(M.memory.blocked||[]).concat({text:m.text,at:today()});mSave("memory");}mSave(mpDoc(el));render();};
 ACT["an-task"]=el=>{const e=M.J[el.dataset.id];const t=e&&e.analysis.r.try[Number(el.dataset.i)];if(!t)return;const x=addTask({text:clip(t,200),folder:e.folder||null});if(x)toastUndo("Task added.");};
 
 /* ---------- memory form + page ---------- */
@@ -187,6 +189,7 @@ ACT["mem-new"]=()=>{if(!mindOk())return;ui.memDraft={text:"",cat:"prefs"};render
 function srcLabel(m){const s=m.src||{};if(s.type==="journal")return M.J[s.id]?`<button class="lnk sm" data-act="j-open" data-id="${s.id}">Journal · ${esc(s.label||"entry")}</button>`:`<span class="muted">Journal entry (deleted)</span>`;
   if(s.type==="core")return `<button class="lnk sm" data-act="core-open" data-key="${s.id}">Emotional core · ${esc(coreTitle(s.id)||s.label||"")}</button>`;
   if(s.type==="direction")return `<button class="lnk sm" data-act="ref-sec" data-v="direction">My direction</button>`;
+  if(s.type==="review")return `<button class="lnk sm" data-act="rv-open" data-wk="${s.id}">${esc(s.label||"Weekly review")}</button>`;
   if(s.type==="import")return "Imported"; return "Added by you";}
 function viewMemory(){
   const ok=mindOk(), q=(ui.memQ||"").toLowerCase(), cat=ui.memCat||"", fid=ui.memF||"";

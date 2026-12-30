@@ -123,7 +123,7 @@ ACT["hw-pri"]=el=>{const x=allHomework().find(y=>y.key===el.dataset.k&&y.c.id===
   // homework stays in the course list; today's priority links to it
   const f=folderByRef("course",x.c.id);addTask({text:x.i.text,folder:f&&f.id,date:today(),pin:today(),hw:{key:x.key,cid:x.c.id,iid:x.i.id}});};
 CH["daytype"]=el=>update("prefs",p=>{p.dayTypes=p.dayTypes||{};if(el.value===dayTypeAuto(el.dataset.d))delete p.dayTypes[el.dataset.d];else p.dayTypes[el.dataset.d]=el.value;},{label:"day type"});
-CH["day-focus"]=el=>{const d=el.dataset.d,f=resolveCat(el.value)||null;setFocus(d,f);if(!f)return;
+CH["day-focus"]=el=>{const d=el.dataset.d,f=resolveCat(el.value)||null;if(f){ui.ideasOpen=Object.assign({},ui.ideasOpen||{},{[d]:true});if(ui.ideas)delete ui.ideas[d];}setFocus(d,f);if(!f)return;
   const off=dayBlocks(d).filter(b=>!b.done&&!b.locked&&(b.gen||b.prepId)&&!(ui.timer&&ui.timer.blockId===b.id)&&!(d===today()&&toMin(b.end)<=nowMin())&&!inFocus(blockFolder(b),f));
   if(off.length)toast(`${plural(off.length,"auto-planned session")} on ${d===today()?"today":fmtLong(d)} ${off.length===1?"isn't":"aren't"} ${fLabel(f)}.`,{act:"focus-swap",label:`Replace with ${fLabel(f)}`,data:`data-d="${d}"`});};
 ACT["focus-swap"]=el=>{const d=el.dataset.d,f=focusFolderOf(d);if(!f)return;

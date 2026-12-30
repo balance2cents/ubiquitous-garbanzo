@@ -7,16 +7,16 @@
 const MEM_CATS=[["values","Personal values"],["goals","Goals & ambitions"],["prefs","Preferences"],["patterns","Working patterns"],["obstacles","Obstacles"],["strategies","Effective strategies"],["motivation","Motivation"],["project","Project knowledge"],["temporary","Temporary circumstances"],["lessons","Lessons learned"]];
 const MEM_CAT=Object.fromEntries(MEM_CATS);
 const MIND_DOCS={memory:{items:[],blocked:[]},settings:{memoryOn:true,autoAnalyze:false},direction:{text:"",versions:[],answers:{},ai:null,updated:null},stuck:{log:[]}};
-const M={state:"connecting",uid:null,db:null,J:{},C:{},memory:clone(MIND_DOCS.memory),settings:clone(MIND_DOCS.settings),direction:clone(MIND_DOCS.direction),stuck:clone(MIND_DOCS.stuck)};
+const M={state:"connecting",uid:null,db:null,J:{},C:{},W:{},memory:clone(MIND_DOCS.memory),settings:clone(MIND_DOCS.settings),direction:clone(MIND_DOCS.direction),stuck:clone(MIND_DOCS.stuck)};
 const mindDirty=new Set(), mTimers={}, mChains={}, mVer={};
 let mindErr=false, mindTrash=null;
 
 /* ---------- storage ---------- */
 const mCol=()=>"data/users/"+M.uid;
-function mBody(id){if(id.startsWith("j-"))return M.J[id.slice(2)];if(id.startsWith("c-"))return M.C[id.slice(2)];return M[id];}
+function mBody(id){if(id.startsWith("j-"))return M.J[id.slice(2)];if(id.startsWith("c-"))return M.C[id.slice(2)];if(id.startsWith("w-"))return M.W[id.slice(2)];return M[id];}
 const mindOk=()=>M.state==="ready";
 function mLocalKey(){return "fourlanes.mind."+M.uid;}
-function mLocal(){if(!M.uid)return;try{localStorage.setItem(mLocalKey(),JSON.stringify({J:M.J,C:M.C,memory:M.memory,settings:M.settings,direction:M.direction,stuck:M.stuck,pending:[...mindDirty]}));}catch(e){}}
+function mLocal(){if(!M.uid)return;try{localStorage.setItem(mLocalKey(),JSON.stringify({J:M.J,C:M.C,W:M.W,memory:M.memory,settings:M.settings,direction:M.direction,stuck:M.stuck,pending:[...mindDirty]}));}catch(e){}}
 // Queue a private document for saving. Refuses (returns false) when private storage isn't ready.
 function mSave(id){
   if(!mindOk()){toast("Private storage isn't available here, so this wasn't saved.");return false;}
@@ -54,7 +54,7 @@ async function mindConnect(d){
   M.uid=id; M.db=d;
   // device copy first, so unsynced writing from a lost connection is never dropped
   let pending=[];
-  try{const c=JSON.parse(localStorage.getItem(mLocalKey())||"null");if(c){pending=c.pending||[];Object.assign(M,{J:c.J||{},C:c.C||{}});for(const k of Object.keys(MIND_DOCS))if(c[k])M[k]=deepMerge(MIND_DOCS[k],c[k]);}}catch(e){}
+  try{const c=JSON.parse(localStorage.getItem(mLocalKey())||"null");if(c){pending=c.pending||[];Object.assign(M,{J:c.J||{},C:c.C||{},W:c.W||{}});for(const k of Object.keys(MIND_DOCS))if(c[k])M[k]=deepMerge(MIND_DOCS[k],c[k]);}}catch(e){}
   pending.forEach(id=>{mindDirty.add(id);mVer[id]=(mVer[id]||0)+1;}); // protect unsynced device writes from the first snapshot
   let first=true;
   d.collection(mCol()).onSnapshot(snap=>{
@@ -63,6 +63,7 @@ async function mindConnect(d){
       const rm=ch.type==="removed", body=rm?null:ch.doc.data();
       if(id.startsWith("j-")){if(rm)delete M.J[id.slice(2)];else M.J[id.slice(2)]=body;}
       else if(id.startsWith("c-")){if(rm)delete M.C[id.slice(2)];else M.C[id.slice(2)]=body;}
+      else if(id.startsWith("w-")){if(rm)delete M.W[id.slice(2)];else M.W[id.slice(2)]=body;}
       else if(MIND_DOCS[id]){M[id]=rm?clone(MIND_DOCS[id]):deepMerge(MIND_DOCS[id],body);}
     });
     if(first){first=false;M.state="ready";
@@ -274,7 +275,7 @@ function cleanStuck(r,info){
 }
 
 /* ---------- export / import ---------- */
-function mindExportData(){return {app:"four-lanes-mind",version:1,exported:new Date().toISOString(),journal:Object.values(M.J),cores:M.C,memory:M.memory,direction:M.direction,stuck:M.stuck,settings:M.settings};}
+function mindExportData(){return {app:"four-lanes-mind",version:1,exported:new Date().toISOString(),journal:Object.values(M.J),cores:M.C,reviews:M.W,memory:M.memory,direction:M.direction,stuck:M.stuck,settings:M.settings};}
 ACT["mind-export"]=async()=>{
   const data=JSON.stringify(mindExportData(),null,1), name=`four-lanes-reflection-${today()}.json`;
   let dl=null;try{dl=window.claude&&window.claude.use?await window.claude.use("downloads"):null;}catch(e){}
@@ -283,9 +284,9 @@ ACT["mind-export"]=async()=>{
 };
 CH["mind-import"]=el=>{const f=el.files&&el.files[0];el.value="";if(!f||!mindOk())return;f.text().then(t=>{let j;try{j=JSON.parse(t);}catch(e){toast("That file isn't valid JSON.");return;}
   if(!j||j.app!=="four-lanes-mind"){toast("That isn't a Four Lanes reflection export.");return;}
-  const jn=arr(j.journal,5000).filter(x=>isObj(x)&&x.id&&!M.J[x.id]), mm=arr(j.memory&&j.memory.items,5000).filter(x=>isObj(x)&&x.id&&!memById(x.id)), cs=Object.keys(isObj(j.cores)?j.cores:{}).filter(k=>!M.C[k]);
-  if(!jn.length&&!mm.length&&!cs.length){toast("Nothing new in that file. Everything in it is already here.");return;}
+  const jn=arr(j.journal,5000).filter(x=>isObj(x)&&x.id&&!M.J[x.id]), mm=arr(j.memory&&j.memory.items,5000).filter(x=>isObj(x)&&x.id&&!memById(x.id)), cs=Object.keys(isObj(j.cores)?j.cores:{}).filter(k=>!M.C[k]), ws=Object.keys(isObj(j.reviews)?j.reviews:{}).filter(k=>!M.W[k]);
+  if(!jn.length&&!mm.length&&!cs.length&&!ws.length){toast("Nothing new in that file. Everything in it is already here.");return;}
   confirmBox("Import reflection data?",`Adds ${plural(jn.length,"journal entry").replace("entrys","entries")}, ${plural(mm.length,"memory").replace("memorys","memories")} and ${plural(cs.length,"emotional core")}. Nothing you already have is changed or replaced.`,"Import",()=>{
-    jn.forEach(x=>{M.J[x.id]=x;mSave("j-"+x.id);}); cs.forEach(k=>{M.C[k]=j.cores[k];mSave("c-"+k);});
+    jn.forEach(x=>{M.J[x.id]=x;mSave("j-"+x.id);}); cs.forEach(k=>{M.C[k]=j.cores[k];mSave("c-"+k);}); ws.forEach(k=>{M.W[k]=j.reviews[k];mSave("w-"+k);});
     if(mm.length){M.memory.items=M.memory.items.concat(mm);mSave("memory");}
     render();toast("Imported.");});});};

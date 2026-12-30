@@ -138,13 +138,14 @@ function viewReview(){
     <section class="sec"><div class="sec-h"><h3>Planned vs actual</h3><span class="muted">${h(st.act)} of ${h(st.planned)}${st.planned?` · ${Math.round(st.act/st.planned*100)}%`:""}</span></div>
       ${st.lanes.filter(x=>x.pl||x.a).map(x=>`<div class="kv"><span>${laneDot(x.l.id)}${x.l.name} <small class="muted">${h(x.a)} / ${h(x.pl)} · ${(st.p.modes||{})[x.l.id]||"maintain"}</small></span>${bar(x.a,Math.max(x.pl,x.a),`var(--${x.l.id})`)}</div>`).join("")||`<p class="empty sm">Nothing planned or logged.</p>`}
       <p class="muted small">${st.sP?`${st.sD} of ${st.sP} planned sessions done · `:""}${plural(st.tDone,"task")} completed${st.dls.length?` · deadlines: ${st.dls.map(d=>`${esc(d.title)} ${d.done?"✓":"✗"}`).join(", ")}`:""}</p></section>
+    ${reviewReflect(wk)}
     <section class="sec"><h3>What moved forward?</h3><textarea rows="2" data-ch="rv-f" data-f="moved" data-wk="${wk}">${esc(r.moved||"")}</textarea>
       <h3>What slipped?</h3><textarea rows="2" data-ch="rv-f" data-f="slipped" data-wk="${wk}">${esc(r.slipped||"")}</textarea>
       <div class="chips">${REASONS.map(x=>`<button class="fchip" aria-pressed="${(r.reasons||[]).includes(x)}" data-act="rv-reason" data-wk="${wk}" data-v="${esc(x)}">${esc(x)}</button>`).join("")}</div>
       <h3>Next week's one priority</h3><input value="${esc(r.next||"")}" placeholder="One sentence" data-ch="rv-f" data-f="next" data-wk="${wk}"></section>
     ${lc?`<section class="sec"><div class="sec-h"><h3>What your history says</h3>${ruleTag}</div><p>Over the last ${lc.n} weeks you planned ${h(lc.planned)} and did ${h(lc.actual)} on average (${Math.round(lc.ratio*100)}%).${lc.ratio<.8?` Planning ${h(lc.planned)} again sets you up to “fail” on paper. A plan of about <b>${lc.suggest}h</b> is realistic and still a stretch.`:" Your plans are realistic. Keep the budget."}</p></section>`:""}
     <section class="sec"><div class="sec-h"><h3>Next week</h3></div>
-      ${ui.nextWeek?nextWeekPanel():`<p class="muted">Sets next week's budget, lane modes and a focus for each day from your deadlines, season and history. You'll see it before anything is saved.</p><button class="btn primary" data-act="gen-week" data-wk="${next}">Generate next week</button>`}</section>
+      ${ui.nextWeek?nextWeekPanel():`<p class="muted">Sets next week's budget, lane modes and a focus for each day from your deadlines, season and history. You'll see it before anything is saved.</p><button class="btn primary" data-act="gen-week" data-wk="${next}">Preview next week's plan</button>`}</section>
   </div>`;
 }
 ACT["rv-nav"]=el=>{ui.reviewWeek=addDays(ui.reviewWeek||defaultReviewWeek(),7*Number(el.dataset.v));ui.nextWeek=null;render();};
@@ -169,7 +170,8 @@ function proposeWeek(wk){
 ACT["gen-week"]=el=>{ui.nextWeek=proposeWeek(el.dataset.wk);render();};
 function nextWeekPanel(){const p=ui.nextWeek;
   return `<p class="muted small">Budget ${p.capacity}h · ${LANES.map(l=>`${l.name} ${p.hours[l.id]}h (${p.modes[l.id]})`).join(" · ")}</p>
-    ${[0,1,2,3,4,5,6].map(i=>{const d=addDays(p.wk,i);return `<div class="kv"><span>${fmtLong(d)} <small class="muted">${DAYTYPES[dayType(d)]} · ${hm(capacityMin(d))}</small></span><span>${p.focus[d]?chip(p.focus[d]):`<span class="muted">open</span>`}</span></div>`;}).join("")}
+    ${[0,1,2,3,4,5,6].map(i=>{const d=addDays(p.wk,i);return `<div class="kv"><span>${fmtLong(d)} <small class="muted">${DAYTYPES[dayType(d)]} · ${hm(capacityMin(d))}</small></span><span>${p.focus[d]?chip(p.focus[d]):`<span class="muted">open</span>`}${p.why&&p.why[d]?` <small class="muted">${esc(p.why[d])}</small>`:""}</span></div>`;}).join("")}
+    ${p.pausedSkipped?`<p class="muted small">${plural(p.pausedSkipped,"paused goal")} left out, unless an official deadline is within 3 weeks.</p>`:""}
     ${p.priority?`<p>Priority: <b>${esc(p.priority)}</b></p>`:""}
     <div class="row-btns"><button class="btn sm primary" data-act="week-apply">Apply to ${fmt(p.wk)} week</button><button class="btn sm" data-act="week-cancel">Cancel</button></div>`;}
 ACT["week-cancel"]=()=>{ui.nextWeek=null;render();};

@@ -248,6 +248,7 @@ function viewSettings(){
     <section class="sec"><h3>This week</h3><label>Weekly budget (hours)<input type="number" class="num" min="0" value="${p.capacity||0}" data-ch="wk-cap" data-wk="${wk}"></label>
       ${LANES.map(l=>`<div class="kv"><span>${laneDot(l.id)}${l.name}</span><span>${seg(MODES,p.modes[l.id]||"maintain","lane-mode",`data-lane="${l.id}"`)}<input type="number" class="num" min="0" value="${p.hours[l.id]||0}" data-ch="lane-h" data-lane="${l.id}">h</span></div>`).join("")}</section>
     <section class="sec"><h3>Appearance</h3>${seg([["auto","System"],["light","Light"],["dark","Dark"]],uiTheme(),"theme")}</section>
+    <section class="sec"><h3>Claude artifacts on this computer</h3>${seg([["side","Side panel"],["window","Separate window"]],artPref(),"art-pref")}<p class="muted small">Side panel: the artifact opens next to Four Lanes, and you can drag its edge to resize it. Separate window: each one opens in its own browser window, so you can switch with ⌘/Alt+Tab. On a phone they always open full screen inside Four Lanes.</p></section>
     <section class="sec"><h3>AI</h3><p class="muted small">The assistant uses Claude through your own Claude account: no extra API key or bill. Everything else in Four Lanes is rule-based and works without it. It can add tasks, notes and sessions and set focus; bulk changes wait for your OK, and it can't delete anything.</p></section>
   </div>`;
 }

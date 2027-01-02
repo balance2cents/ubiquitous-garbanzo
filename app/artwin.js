@@ -70,8 +70,11 @@ function artToApp(url,title){
   if(!mindOk()||!canAppWindow())return false;
   M.handoff={url,title:title||"",at:Date.now()}; mSave("handoff"); mFlushAll();
   let p; try{p=DESK.install.open();}catch(e){return false;}
-  Promise.resolve(p).then(r=>{if(r==="opened")toast(`Opened ${title||"it"} in the Four Lanes app window.`);else{toast(r==="cancelled"?"Cancelled. It opened here instead.":"Couldn't open the Four Lanes app, so it opened here.");artOpen(url,title,{here:true});}})
-    .catch(()=>{toast("Couldn't open the Four Lanes app, so it opened here.");artOpen(url,title,{here:true});});
+  // if Claude never answers (the app doesn't launch), don't leave the click doing nothing
+  let settled=false;const here=msg=>{if(settled)return;settled=true;toast(msg);artOpen(url,title,{here:true});};
+  const t=setTimeout(()=>here("The Four Lanes app didn't open, so it opened here. You can switch this in Settings."),5000);
+  Promise.resolve(p).then(r=>{if(r==="opened"){if(!settled){settled=true;clearTimeout(t);toast(`Opened ${title||"it"} in the Four Lanes app window.`);}}else{clearTimeout(t);here(r==="cancelled"?"Cancelled. It opened here instead.":"Couldn't open the Four Lanes app, so it opened here.");}})
+    .catch(()=>{clearTimeout(t);here("Couldn't open the Four Lanes app, so it opened here.");});
   return true;
 }
 // in the app window: open whatever the main window handed over, once, then clear it

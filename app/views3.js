@@ -339,10 +339,10 @@ ACT["pal-pick"]=el=>palPick(Number(el.dataset.i));
 
 function artSettings(){
   if(inAppWindow)return `<p class="muted small">You're in the Four Lanes app window: artifacts open full screen here. Press ← to get back to Four Lanes.</p>`;
-  const opts=[["side","Side panel"]].concat(canAppWindow()?[["app","Four Lanes app window"]]:[]).concat(canBrowserWindow()?[["window","Separate browser window"]]:[]);
+  const opts=[["side","Side panel"]].concat(canAppWindow()?[["app","Four Lanes app window"]]:[]).concat(canBrowserWindow()?[["window","Separate window"]]:[]);
   const raw=artPrefRaw(), lost=raw!==artPref()&&raw!=="side";
   return `${opts.length>1?seg(opts,artPref(),"art-pref"):""}
-    <p class="muted small">Side panel: the artifact opens next to Four Lanes; drag its edge to resize it.${canAppWindow()?" Four Lanes app window: it opens in your installed Four Lanes app, full screen; press ← there for the rest of Four Lanes, and switch windows with ⌘/Alt+Tab.":""}${canBrowserWindow()?" Separate browser window: each one opens in its own window.":""} On a phone they always open full screen inside Four Lanes.</p>
+    <p class="muted small">Side panel: the artifact opens next to Four Lanes; drag its edge to resize it.${canAppWindow()?" Four Lanes app window: it opens in your installed Four Lanes app, full screen; press ← there for the rest of Four Lanes, and switch windows with ⌘/Alt+Tab.":""}${canBrowserWindow()?" Separate window: each one opens in its own window.":""} On a phone they always open full screen inside Four Lanes.</p>
     ${deskState==="available"?`<div class="notice small"><p><b>Want artifacts in their own window?</b> Install Four Lanes as an app. It gets its own window and Dock/taskbar icon, and artifacts can open full screen inside it.</p><button class="btn sm primary" data-act="desk-install">Install Four Lanes as an app</button></div>`:""}
     ${lost?`<p class="muted small">Your earlier choice isn't available in this app, so the side panel is used.</p>`:""}`;
 }

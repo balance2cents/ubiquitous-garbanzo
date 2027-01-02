@@ -13,7 +13,7 @@ function artFallback(fr,why,reason){
   const m=fr.el.querySelector(".aw-msg"); if(!m)return;
   const r=reason&&String(reason).trim();
   m.innerHTML=esc(why||"Claude wouldn't show this artifact inside Four Lanes.")+(r?`<br><span class="muted small">Claude's reason: ${esc(r.slice(0,200))}</span>`:"")+
-    `<br><span class="muted small">Artifacts that use the microphone, dictation or read-aloud can't run inside another artifact. Use “Open in Claude” for those.</span>`;
+    `<br><span class="muted small">Artifacts that use the microphone, dictation or read-aloud can't run inside another artifact. ${inAppWindow?"Use “Open in browser” above, or install that artifact as its own app from Claude.":inDeskApp()?"Install that artifact as its own app from Claude (its menu → Install as app), or use “Copy link”.":"Use “Open in Claude” above."}</span>`;
   fr.el.classList.add("aw-failed");
 }
 const awReason=s=>!s?"":typeof s==="string"?s:(s.reason&&(typeof s.reason==="string"?s.reason:(s.reason.message||s.reason.code||JSON.stringify(s.reason))))||s.status||"";
@@ -43,6 +43,19 @@ let DESK=null, deskState="pending", inAppWindow=false, handoffSeen=0;
   if(inAppWindow){ui.awMax=true;deskIcon();handoffCheck();}
   if(typeof render==="function"&&(ui.route.view==="settings"||artWin.frames.length)){render();artLayout();}
 })();
+// inside the Claude desktop app (main window or the installed app window), pop-up windows to claude.ai are blocked
+const inDeskApp=()=>inAppWindow||deskState==="available"||deskState==="installed";
+function copyLink(url,msg){const done=()=>toast(msg||"Link copied. Paste it into your browser to open it.");
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(done,()=>toast("Couldn't copy. The link is "+url));else toast("The link is "+url);}
+// claude.ai links that would open a new window: in the app window offer "open in your browser" (a desktop menu item
+// can do that); in Claude's main window copy the link instead of opening a blocked window
+document.addEventListener("click",ev=>{
+  const a=ev.target.closest&&ev.target.closest('a[href^="https://claude.ai/"]'); if(!a||!inDeskApp())return;
+  if(a.target!=="_blank"&&a.dataset.ext==null)return;
+  ev.preventDefault();ev.stopPropagation(); const url=a.href;
+  if(inAppWindow&&DESK.Menu&&DESK.Menu.popup){DESK.Menu.popup([{label:"Open in your browser",href:url},{label:"Copy link",click:()=>copyLink(url,"Link copied.")}]).catch(()=>copyLink(url));return;}
+  copyLink(url,"Link copied. Claude's desktop app blocks opening claude.ai from inside a page, so paste it into your browser.");
+},true);
 const canAppWindow=()=>!inAppWindow&&deskState==="installed"&&!!(DESK&&DESK.install&&DESK.install.open);
 const canBrowserWindow=()=>deskState==="unavailable"&&!awPhone();
 function artPref(){let v="side";try{v=localStorage.getItem("fourlanes.artmode")||"side";}catch(e){}
@@ -80,6 +93,7 @@ function artLayout(){
   const tabs=document.getElementById("aw-tabs");
   if(tabs)tabs.innerHTML=artWin.frames.slice().reverse().map(f=>`<button class="aw-tab ${f===artWin.cur?"on":""}" data-act="art-tab" data-url="${esc(f.url)}" title="${esc(f.title)}">${esc(f.title)}</button>`).join("");
   const mx=document.getElementById("aw-max"); if(mx){mx.hidden=awPhone();mx.textContent=ui.awMax?"◧ Side panel":"⤢ Full screen";}
+  const out=document.getElementById("aw-out"); if(out)out.textContent=inAppWindow?"Open in browser ↗":inDeskApp()?"Copy link":"Open in Claude ↗";
   const pop=document.getElementById("aw-pop"); if(pop){pop.hidden=awPhone()||!(canAppWindow()||canBrowserWindow());pop.textContent=canAppWindow()?"⧉ Four Lanes window":"⧉ New window";}
   const pill=document.getElementById("aw-pill");
   if(pill){const last=artWin.last;pill.hidden=open||!last||!artWin.frames.includes(last);if(!pill.hidden)pill.innerHTML=`◧ ${esc(last.title)}${artWin.frames.length>1?` <small>+${artWin.frames.length-1}</small>`:""}`;}

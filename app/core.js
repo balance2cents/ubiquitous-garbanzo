@@ -225,7 +225,7 @@ let toastT;
 function toast(msg,action){
   const t=document.getElementById("toast"); if(!t)return;
   t.innerHTML=esc(msg)+(action?` <button class="toast-btn" data-act="${action.act}" ${action.data||""}>${esc(action.label)}</button>`:"");
-  t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),action?6000:2800);
+  t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),action&&action.ms||(action?6000:2800));
 }
 const toastUndo=msg=>toast(msg,{act:"undo",label:"Undo"});
 

@@ -41,7 +41,7 @@ let DESK=null, deskState="pending", inAppWindow=false, handoffSeen=0;
   inAppWindow=!!(DESK&&DESK.window);
   try{deskState=DESK&&DESK.install?await DESK.install.state():"unavailable";}catch(e){deskState="unavailable";}
   if(inAppWindow){ui.awMax=true;deskIcon();handoffCheck();}
-  if(typeof render==="function"&&(ui.route.view==="settings"||artWin.frames.length)){render();artLayout();}
+  if(typeof render==="function"&&(inAppWindow||ui.route.view==="settings"||artWin.frames.length)){render();artLayout();}
 })();
 // inside the Claude desktop app (main window or the installed app window), pop-up windows to claude.ai are blocked
 const inDeskApp=()=>inAppWindow||deskState==="available"||deskState==="installed";
@@ -56,7 +56,14 @@ function artPrefRaw(){try{return localStorage.getItem("fourlanes.artmode")||"sid
 function artTitleFor(url){const m=S.materials.items.find(x=>x.url&&x.url.match(ART_RE)&&x.url.match(ART_RE)[0]===url);return m?m.title:null;}
 function artSetPref(v){try{localStorage.setItem("fourlanes.artmode",v);}catch(e){}}
 function awWidth(){let w=0;try{w=Number(localStorage.getItem("fourlanes.aww"))||0;}catch(e){}if(!w)w=Math.round(window.innerWidth*.46);return Math.max(360,Math.min(window.innerWidth-440,w));}
-function artPopout(url){const w=window.open(url,"_blank","popup=yes,width=1100,height=900");if(w){try{w.opener=null;}catch(e){}return true;}return false;}
+// opens the artifact the way a normal link does: a real <a target="_blank" rel="noopener noreferrer"> click.
+// There's no reliable way to know whether the host then blocks the new tab, so the caller offers "Copy link".
+function artPopout(url){const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.dataset.ext="";a.style.display="none";document.body.appendChild(a);a.click();a.remove();return true;}
+const artWindowMode=()=>!awPhone()&&!inAppWindow&&artPref()==="window";
+function artCopyToast(url,title){toast(`Opening ${title||"the artifact"} in a new tab. If it says “refused to connect”, copy the link and paste it into your browser.`,{act:"art-copy",label:"Copy link",data:`data-url="${esc(url)}"`,ms:14000});}
+ACT["art-copy"]=el=>{const u=el.dataset.url;if(!u)return;const done=()=>toast("Link copied. Paste it into your browser's address bar.");
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(u).then(done,()=>toast("Couldn't copy automatically. The link: "+u,{act:"noop",label:"OK",ms:20000}));else toast("The link: "+u,{act:"noop",label:"OK",ms:20000});};
+ACT["noop"]=()=>{};
 // hand the artifact to the Four Lanes app window. Must run inside the click: open() needs it.
 function artToApp(url,title){
   if(!mindOk()||!canAppWindow())return false;
@@ -96,7 +103,7 @@ function artOpen(url,title,opts){
   url=String(url).match(ART_RE)[0];
   if(!(opts&&opts.here)&&!awPhone()&&!inAppWindow){const pr=artPref();
     if(pr==="app"&&artToApp(url,title))return;
-    if(pr==="window"){if(artPopout(url)){toast(`Opened ${title||"it"} in a new window.`);return;}toast("Your browser blocked the new window, so it opened in the side panel.");}}
+    if(pr==="window"){artPopout(url);artCopyToast(url,title);return;}}
   if(inAppWindow)ui.awMax=true;
   const box=document.getElementById("artwin"), host=document.getElementById("aw-frames");
   let fr=artWin.frames.find(x=>x.url===url);
@@ -122,9 +129,9 @@ ACT["art-tab"]=el=>{const f=artWin.frames.find(x=>x.url===el.dataset.url);if(f)a
 ACT["art-max"]=()=>{ui.awMax=!ui.awMax;artLayout();};
 ACT["art-pop"]=()=>{const f=artWin.cur;if(!f)return;
   if(canAppWindow()){if(artToApp(f.url,f.title))artClose();return;}
-  if(canBrowserWindow()){if(artPopout(f.url)){artClose();toast("Opened in a new window. Four Lanes stays here.");}else toast("Your browser blocked the new window. Allow pop-ups for claude.ai, or use Open in Claude.");}};
+  if(canBrowserWindow()){artPopout(f.url);artCopyToast(f.url,f.title);}};
 ACT["art-reopen"]=()=>{const f=artWin.last;if(f)artOpen(f.url,f.title,{here:true});};
-ACT["art-pref"]=el=>{artSetPref(el.dataset.v);render();toast(el.dataset.v==="app"?"Artifacts will open in the Four Lanes app window.":el.dataset.v==="window"?"Artifacts will open in a separate browser window.":"Artifacts will open in a side panel on this computer.");};
+ACT["art-pref"]=el=>{artSetPref(el.dataset.v);render();artRelink();toast(el.dataset.v==="app"?"Artifacts will open in the Four Lanes app window.":el.dataset.v==="window"?"Artifacts will open in a separate browser window.":"Artifacts will open in a side panel on this computer.");};
 ACT["desk-install"]=()=>{if(!DESK||!DESK.install)return;let p;try{p=DESK.install.request();}catch(e){toast("Couldn't start the install.");return;}
   Promise.resolve(p).then(r=>{if(r==="installed"){deskState="installed";artSetPref("app");render();toast("Four Lanes is installed as an app. Artifacts will now open in its window.");}else if(r==="cancelled")toast("Install cancelled.");else toast("Installing isn't available here.");}).catch(()=>toast("Couldn't install."));};
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&artWin.cur&&(awPhone()||ui.awMax)){ev.preventDefault();artClose();}});
@@ -140,8 +147,10 @@ window.addEventListener("resize",()=>{if(artWin.frames.length)artLayout();});
 function artDelink(root){
   const sel='a[href^="https://claude.ai/"]:not([data-ext])', list=[...root.querySelectorAll(sel)];
   if(root.matches&&root.matches(sel))list.push(root);
+  const win=artWindowMode();
   list.forEach(a=>{
     const u=a.getAttribute("href"); if(!isArtifactUrl(u))return;
+    if(win){a.target="_blank";a.rel="noopener noreferrer";a.dataset.winlink="";return;} // plain link, opened by the browser
     a.dataset.art=u;a.removeAttribute("href");a.removeAttribute("target");a.setAttribute("role","link");a.tabIndex=0;
   });
 }
@@ -153,8 +162,15 @@ function artFromEl(a,ev){
 }
 document.addEventListener("click",ev=>{
   const a=ev.target.closest&&ev.target.closest("a[data-art],a[href]"); if(!a||a.dataset.ext!=null)return;
+  if(a.dataset.winlink!=null&&a.getAttribute("href")){ // separate-window mode: never intercept, just offer the fallback
+    if(a.dataset.act==="mat-open"&&a.dataset.id)touchRecent("material",a.dataset.id);
+    const m=a.dataset.id&&S.materials.items.find(x=>x.id===a.dataset.id);
+    artCopyToast(a.href,(m&&m.title)||a.textContent.replace(/[↗◎]/g,"").trim()); return;}
   if(a.dataset.art||isArtifactUrl(a.href))artFromEl(a,ev);
 },true);
 document.addEventListener("keydown",ev=>{if(ev.key!=="Enter")return;const a=ev.target.closest&&ev.target.closest("a[data-art]");if(a)artFromEl(a,ev);},true);
 new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)if(n.nodeType===1)artDelink(n);}).observe(document.documentElement,{childList:true,subtree:true});
 artDelink(document);
+
+// after switching modes, rebuild links that aren't redrawn by render() (e.g. the sidebar is, the artifact header isn't)
+function artRelink(){if(typeof render==="function")render();artDelink(document);}

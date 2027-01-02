@@ -9,20 +9,24 @@ const ART_KEEP=3;
 function isArtifactUrl(u){return typeof u==="string"&&ART_RE.test(u);}
 function artTheme(){const t=uiTheme();return t==="light"||t==="dark"?t:null;}
 function artCall(url){const c={server:"Artifacts",tool:"render_artifact",input:{slug:url}},t=artTheme();if(t)c.theme=t;return c;}
-function artFallback(fr,why){
+function artFallback(fr,why,reason){
   const m=fr.el.querySelector(".aw-msg"); if(!m)return;
-  m.textContent=why||"This artifact couldn't open inside Four Lanes. Use “Open in Claude” above.";
+  const r=reason&&String(reason).trim();
+  m.innerHTML=esc(why||"Claude wouldn't show this artifact inside Four Lanes.")+(r?`<br><span class="muted small">Claude's reason: ${esc(r.slice(0,200))}</span>`:"")+
+    `<br><span class="muted small">Artifacts that use the microphone, dictation or read-aloud can't run inside another artifact. Use “Open in Claude” for those.</span>`;
   fr.el.classList.add("aw-failed");
 }
+const awReason=s=>!s?"":typeof s==="string"?s:(s.reason&&(typeof s.reason==="string"?s.reason:(s.reason.message||s.reason.code||JSON.stringify(s.reason))))||s.status||"";
 async function artLoad(fr){
   try{
     const embed=window.claude&&window.claude.use?await window.claude.use("embed"):null;
-    if(!embed||!embed.render){artFallback(fr,"Opening artifacts inside Four Lanes isn't available here. Use “Open in Claude” above.");return;}
+    if(!embed||!embed.render){artFallback(fr,"Opening artifacts inside Four Lanes isn't available in this window.","embedding unavailable here");return;}
     fr.handle=await embed.render(fr.el,artCall(fr.url));
-    if(!fr.handle){artFallback(fr);return;}
+    if(!fr.handle){artFallback(fr,null,"no embed returned");return;}
     fr.theme=artTheme();
-    if(fr.handle.onStatus)fr.handle.onStatus(s=>{if(s&&(s.status==="blocked"||s.status==="fallback"))artFallback(fr);});
-  }catch(e){console.error(e);artFallback(fr);}
+    if(fr.handle.status==="blocked"||fr.handle.status==="fallback")artFallback(fr,null,fr.handle.status);
+    if(fr.handle.onStatus)fr.handle.onStatus(s=>{if(s&&(s.status==="blocked"||s.status==="fallback"))artFallback(fr,null,awReason(s));});
+  }catch(e){console.error(e);artFallback(fr,null,(e&&(e.message||e.code))||"error");}
 }
 // Where an artifact opens:
 //  phone: full screen inside Four Lanes.

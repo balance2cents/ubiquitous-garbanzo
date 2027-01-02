@@ -248,7 +248,7 @@ function viewSettings(){
     <section class="sec"><h3>This week</h3><label>Weekly budget (hours)<input type="number" class="num" min="0" value="${p.capacity||0}" data-ch="wk-cap" data-wk="${wk}"></label>
       ${LANES.map(l=>`<div class="kv"><span>${laneDot(l.id)}${l.name}</span><span>${seg(MODES,p.modes[l.id]||"maintain","lane-mode",`data-lane="${l.id}"`)}<input type="number" class="num" min="0" value="${p.hours[l.id]||0}" data-ch="lane-h" data-lane="${l.id}">h</span></div>`).join("")}</section>
     <section class="sec"><h3>Appearance</h3>${seg([["auto","System"],["light","Light"],["dark","Dark"]],uiTheme(),"theme")}</section>
-    <section class="sec"><h3>Claude artifacts on this computer</h3>${seg([["side","Side panel"],["window","Separate window"]],artPref(),"art-pref")}<p class="muted small">Side panel: the artifact opens next to Four Lanes, and you can drag its edge to resize it. Separate window: each one opens in its own browser window, so you can switch with ⌘/Alt+Tab. On a phone they always open full screen inside Four Lanes.</p></section>
+    <section class="sec"><h3>Claude artifacts on this computer</h3>${artSettings()}</section>
     <section class="sec"><h3>AI</h3><p class="muted small">The assistant uses Claude through your own Claude account: no extra API key or bill. Everything else in Four Lanes is rule-based and works without it. It can add tasks, notes and sessions and set focus; bulk changes wait for your OK, and it can't delete anything.</p></section>
   </div>`;
 }
@@ -336,3 +336,13 @@ function palPick(i){const r=palResults()[i];if(!r)return;palClose();
   if(ACT[r.act])ACT[r.act]({dataset:{v:r.v,folder:""}});
 }
 ACT["pal-pick"]=el=>palPick(Number(el.dataset.i));
+
+function artSettings(){
+  if(inAppWindow)return `<p class="muted small">You're in the Four Lanes app window: artifacts open full screen here. Press ← to get back to Four Lanes.</p>`;
+  const opts=[["side","Side panel"]].concat(canAppWindow()?[["app","Four Lanes app window"]]:[]).concat(canBrowserWindow()?[["window","Separate browser window"]]:[]);
+  const raw=artPrefRaw(), lost=raw!==artPref()&&raw!=="side";
+  return `${opts.length>1?seg(opts,artPref(),"art-pref"):""}
+    <p class="muted small">Side panel: the artifact opens next to Four Lanes; drag its edge to resize it.${canAppWindow()?" Four Lanes app window: it opens in your installed Four Lanes app, full screen; press ← there for the rest of Four Lanes, and switch windows with ⌘/Alt+Tab.":""}${canBrowserWindow()?" Separate browser window: each one opens in its own window.":""} On a phone they always open full screen inside Four Lanes.</p>
+    ${deskState==="available"?`<div class="notice small"><p><b>Want artifacts in their own window?</b> Install Four Lanes as an app. It gets its own window and Dock/taskbar icon, and artifacts can open full screen inside it.</p><button class="btn sm primary" data-act="desk-install">Install Four Lanes as an app</button></div>`:""}
+    ${lost?`<p class="muted small">Your earlier choice isn't available in this app, so the side panel is used.</p>`:""}`;
+}

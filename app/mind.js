@@ -6,7 +6,7 @@
 
 const MEM_CATS=[["values","Personal values"],["goals","Goals & ambitions"],["prefs","Preferences"],["patterns","Working patterns"],["obstacles","Obstacles"],["strategies","Effective strategies"],["motivation","Motivation"],["project","Project knowledge"],["temporary","Temporary circumstances"],["lessons","Lessons learned"]];
 const MEM_CAT=Object.fromEntries(MEM_CATS);
-const MIND_DOCS={memory:{items:[],blocked:[]},settings:{memoryOn:true,autoAnalyze:false},direction:{text:"",versions:[],answers:{},ai:null,updated:null},stuck:{log:[]},ikigai:{items:[],links:[],ai:null},futures:{list:[]},letters:{list:[]},months:{}};
+const MIND_DOCS={memory:{items:[],blocked:[]},settings:{memoryOn:true,autoAnalyze:false},direction:{text:"",versions:[],answers:{},ai:null,updated:null},stuck:{log:[]},ikigai:{items:[],links:[],ai:null},futures:{list:[]},letters:{list:[]},months:{},handoff:{url:null,title:"",at:0}};
 const M=Object.assign({state:"connecting",uid:null,db:null,J:{},C:{},W:{}},clone(MIND_DOCS));
 const mindDirty=new Set(), mTimers={}, mChains={}, mVer={};
 let mindErr=false, mindTrash=null;
@@ -79,7 +79,7 @@ async function mindConnect(d){
       // re-send anything that was written on this device but never confirmed saved
       pending.forEach(id=>mFlush(id));
     }
-    mLocal(); scheduleRender();
+    mLocal(); scheduleRender(); if(typeof handoffCheck==="function")handoffCheck();
   },()=>{M.state="error";scheduleRender();});
 }
 function mindBlocker(){

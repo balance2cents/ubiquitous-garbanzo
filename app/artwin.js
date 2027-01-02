@@ -24,13 +24,51 @@ async function artLoad(fr){
     if(fr.handle.onStatus)fr.handle.onStatus(s=>{if(s&&(s.status==="blocked"||s.status==="fallback"))artFallback(fr);});
   }catch(e){console.error(e);artFallback(fr);}
 }
-// Phone: full screen inside Four Lanes. Computer: a side panel next to Four Lanes (resizable, tabs), or, if you
-// choose it in Settings, a separate browser window. "⧉ New window" pops the current one out any time.
+// Where an artifact opens:
+//  phone: full screen inside Four Lanes.
+//  computer: a side panel next to Four Lanes (default); or, once Four Lanes is installed as a desktop app, the
+//  Four Lanes app window with the artifact full screen inside it (the click hands the address over through your
+//  private storage, then asks Claude to open the app); or, in a normal browser only, a separate browser window.
+//  The Claude desktop app blocks claude.ai pop-up windows, so that last option is hidden there.
 const awPhone=()=>window.matchMedia("(max-width: 899px)").matches;
-function artPref(){try{return localStorage.getItem("fourlanes.artmode")||"side";}catch(e){return "side";}}
+let DESK=null, deskState="pending", inAppWindow=false, handoffSeen=0;
+(async()=>{
+  try{DESK=window.claude&&window.claude.use?await window.claude.use("desktop"):null;}catch(e){DESK=null;}
+  inAppWindow=!!(DESK&&DESK.window);
+  try{deskState=DESK&&DESK.install?await DESK.install.state():"unavailable";}catch(e){deskState="unavailable";}
+  if(inAppWindow){ui.awMax=true;deskIcon();handoffCheck();}
+  if(typeof render==="function"&&(ui.route.view==="settings"||artWin.frames.length)){render();artLayout();}
+})();
+const canAppWindow=()=>!inAppWindow&&deskState==="installed"&&!!(DESK&&DESK.install&&DESK.install.open);
+const canBrowserWindow=()=>deskState==="unavailable"&&!awPhone();
+function artPref(){let v="side";try{v=localStorage.getItem("fourlanes.artmode")||"side";}catch(e){}
+  if(v==="app"&&canAppWindow())return "app"; if(v==="window"&&canBrowserWindow())return "window"; return "side";}
+function artPrefRaw(){try{return localStorage.getItem("fourlanes.artmode")||"side";}catch(e){return "side";}}
+function artTitleFor(url){const m=S.materials.items.find(x=>x.url&&x.url.match(ART_RE)&&x.url.match(ART_RE)[0]===url);return m?m.title:null;}
 function artSetPref(v){try{localStorage.setItem("fourlanes.artmode",v);}catch(e){}}
 function awWidth(){let w=0;try{w=Number(localStorage.getItem("fourlanes.aww"))||0;}catch(e){}if(!w)w=Math.round(window.innerWidth*.46);return Math.max(360,Math.min(window.innerWidth-440,w));}
 function artPopout(url){const w=window.open(url,"_blank","popup=yes,width=1100,height=900");if(w){try{w.opener=null;}catch(e){}return true;}return false;}
+// hand the artifact to the Four Lanes app window. Must run inside the click: open() needs it.
+function artToApp(url,title){
+  if(!mindOk()||!canAppWindow())return false;
+  M.handoff={url,title:title||"",at:Date.now()}; mSave("handoff"); mFlushAll();
+  let p; try{p=DESK.install.open();}catch(e){return false;}
+  Promise.resolve(p).then(r=>{if(r==="opened")toast(`Opened ${title||"it"} in the Four Lanes app window.`);else{toast(r==="cancelled"?"Cancelled. It opened here instead.":"Couldn't open the Four Lanes app, so it opened here.");artOpen(url,title,{here:true});}})
+    .catch(()=>{toast("Couldn't open the Four Lanes app, so it opened here.");artOpen(url,title,{here:true});});
+  return true;
+}
+// in the app window: open whatever the main window handed over, once, then clear it
+function handoffCheck(){
+  if(!inAppWindow||typeof M==="undefined"||!mindOk())return; const h=M.handoff;
+  if(!h||!h.url||!h.at||h.at<=handoffSeen)return; handoffSeen=h.at;
+  if(Date.now()-h.at>5*60*1000||!isArtifactUrl(h.url))return;
+  ui.awMax=true; artOpen(h.url,h.title||artTitleFor(h.url.match(ART_RE)[0])||"Artifact",{here:true});
+  M.handoff={url:null,title:"",at:h.at}; mSave("handoff");
+}
+function deskIcon(){try{const c=document.createElement("canvas");c.width=c.height=256;const x=c.getContext("2d");
+  x.fillStyle="#F6F3EE";x.fillRect(0,0,256,256);x.fillStyle="#A8432F";const r=56;x.beginPath();x.moveTo(r,0);x.arcTo(256,0,256,256,r);x.arcTo(256,256,0,256,r);x.arcTo(0,256,0,0,r);x.arcTo(0,0,256,0,r);x.fill();
+  x.strokeStyle="#F6F3EE";x.lineWidth=16;x.lineCap="round";for(let i=0;i<4;i++){const o=60+i*38;x.beginPath();x.moveTo(o,196);x.lineTo(o+40,60);x.stroke();}
+  DESK.app&&DESK.app.dock&&DESK.app.dock.setIcon(c.toDataURL("image/png")).catch(()=>{});}catch(e){}}
 function artLayout(){
   const box=document.getElementById("artwin"),open=!box.hidden,side=open&&!awPhone()&&!ui.awMax;
   box.classList.toggle("side",side); document.body.classList.toggle("aw-side-on",side); document.body.classList.toggle("aw-on",open&&!side);
@@ -38,13 +76,16 @@ function artLayout(){
   const tabs=document.getElementById("aw-tabs");
   if(tabs)tabs.innerHTML=artWin.frames.slice().reverse().map(f=>`<button class="aw-tab ${f===artWin.cur?"on":""}" data-act="art-tab" data-url="${esc(f.url)}" title="${esc(f.title)}">${esc(f.title)}</button>`).join("");
   const mx=document.getElementById("aw-max"); if(mx){mx.hidden=awPhone();mx.textContent=ui.awMax?"◧ Side panel":"⤢ Full screen";}
-  const pop=document.getElementById("aw-pop"); if(pop)pop.hidden=awPhone();
+  const pop=document.getElementById("aw-pop"); if(pop){pop.hidden=awPhone()||!(canAppWindow()||canBrowserWindow());pop.textContent=canAppWindow()?"⧉ Four Lanes window":"⧉ New window";}
   const pill=document.getElementById("aw-pill");
   if(pill){const last=artWin.last;pill.hidden=open||!last||!artWin.frames.includes(last);if(!pill.hidden)pill.innerHTML=`◧ ${esc(last.title)}${artWin.frames.length>1?` <small>+${artWin.frames.length-1}</small>`:""}`;}
 }
-function artOpen(url,title){
+function artOpen(url,title,opts){
   url=String(url).match(ART_RE)[0];
-  if(!awPhone()&&artPref()==="window"){if(artPopout(url)){toast(`Opened ${title||"it"} in a new window.`);return;}toast("Your browser blocked the new window, so it opened in the side panel.");}
+  if(!(opts&&opts.here)&&!awPhone()&&!inAppWindow){const pr=artPref();
+    if(pr==="app"&&artToApp(url,title))return;
+    if(pr==="window"){if(artPopout(url)){toast(`Opened ${title||"it"} in a new window.`);return;}toast("Your browser blocked the new window, so it opened in the side panel.");}}
+  if(inAppWindow)ui.awMax=true;
   const box=document.getElementById("artwin"), host=document.getElementById("aw-frames");
   let fr=artWin.frames.find(x=>x.url===url);
   if(!fr){
@@ -54,6 +95,7 @@ function artOpen(url,title){
     while(artWin.frames.length>ART_KEEP){const old=artWin.frames.shift();try{old.handle&&old.handle.remove&&old.handle.remove();}catch(e){}old.el.remove();}
     artLoad(fr);
   }else{artWin.frames=artWin.frames.filter(x=>x!==fr).concat(fr);if(title)fr.title=title;}
+  if(fr.title==="Artifact"){const t=artTitleFor(url);if(t)fr.title=t;}
   if(fr.handle&&fr.handle.update&&fr.theme!==artTheme()){fr.theme=artTheme();fr.handle.update(artCall(fr.url));}
   artWin.frames.forEach(x=>x.el.hidden=x!==fr);
   artWin.cur=fr; artWin.last=fr;
@@ -64,11 +106,15 @@ function artOpen(url,title){
 }
 function artClose(){const box=document.getElementById("artwin");if(!box||box.hidden)return;box.hidden=true;artWin.cur=null;artLayout();}
 ACT["art-close"]=artClose;
-ACT["art-tab"]=el=>{const f=artWin.frames.find(x=>x.url===el.dataset.url);if(f)artOpen(f.url,f.title);};
+ACT["art-tab"]=el=>{const f=artWin.frames.find(x=>x.url===el.dataset.url);if(f)artOpen(f.url,f.title,{here:true});};
 ACT["art-max"]=()=>{ui.awMax=!ui.awMax;artLayout();};
-ACT["art-pop"]=()=>{const f=artWin.cur;if(!f)return;if(artPopout(f.url)){artClose();toast("Opened in a new window. Four Lanes stays here.");}else toast("Your browser blocked the new window. Allow pop-ups for claude.ai, or use Open in Claude.");};
-ACT["art-reopen"]=()=>{const f=artWin.last;if(f)artOpen(f.url,f.title);};
-ACT["art-pref"]=el=>{artSetPref(el.dataset.v);render();toast(el.dataset.v==="window"?"Artifacts will open in a separate window on this computer.":"Artifacts will open in a side panel on this computer.");};
+ACT["art-pop"]=()=>{const f=artWin.cur;if(!f)return;
+  if(canAppWindow()){if(artToApp(f.url,f.title))artClose();return;}
+  if(canBrowserWindow()){if(artPopout(f.url)){artClose();toast("Opened in a new window. Four Lanes stays here.");}else toast("Your browser blocked the new window. Allow pop-ups for claude.ai, or use Open in Claude.");}};
+ACT["art-reopen"]=()=>{const f=artWin.last;if(f)artOpen(f.url,f.title,{here:true});};
+ACT["art-pref"]=el=>{artSetPref(el.dataset.v);render();toast(el.dataset.v==="app"?"Artifacts will open in the Four Lanes app window.":el.dataset.v==="window"?"Artifacts will open in a separate browser window.":"Artifacts will open in a side panel on this computer.");};
+ACT["desk-install"]=()=>{if(!DESK||!DESK.install)return;let p;try{p=DESK.install.request();}catch(e){toast("Couldn't start the install.");return;}
+  Promise.resolve(p).then(r=>{if(r==="installed"){deskState="installed";artSetPref("app");render();toast("Four Lanes is installed as an app. Artifacts will now open in its window.");}else if(r==="cancelled")toast("Install cancelled.");else toast("Installing isn't available here.");}).catch(()=>toast("Couldn't install."));};
 document.addEventListener("keydown",ev=>{if(ev.key==="Escape"&&artWin.cur&&(awPhone()||ui.awMax)){ev.preventDefault();artClose();}});
 // drag the panel's left edge to resize it (iframes swallow pointer events, so they're switched off while dragging)
 document.addEventListener("pointerdown",ev=>{const rs=ev.target.closest&&ev.target.closest("#aw-rs");if(!rs)return;ev.preventDefault();document.body.classList.add("aw-drag");

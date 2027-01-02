@@ -155,14 +155,15 @@ function wrGet(wk){return M.W[wk]||{answers:{},ai:null};}
 function wrUpd(wk,fn){if(!mindOk())return;const w=M.W[wk]||(M.W[wk]={answers:{},ai:null});fn(w);w.updated=Date.now();mSave("w-"+wk);}
 function reviewReflect(wk){
   const w=wrGet(wk), ok=mindOk(), busy=ui.wrBusy===wk, ai=w.ai&&w.ai.r;
-  return `<section class="sec wr"><div class="sec-h"><h3>Reflect <small class="muted">private · every question optional</small></h3><span class="js-mstat mstat" data-s="ok">${mStatusText()}</span></div>
+  return `<section class="sec wr"><div class="sec-h"><h3>Reflect <small class="muted">week of ${fmt(wk)}–${fmt(addDays(wk,6))} · private · every question optional</small></h3><span class="js-mstat mstat" data-s="ok">${mStatusText()}</span></div>
     ${ok?"":mindBlocker()}
     <div class="wr-grid">${WR_Q.map(([k,q])=>`<label class="dq">${esc(q)}<textarea rows="2" data-in="wr-a" data-wk="${wk}" data-k="${k}" data-fk="wr-${k}" ${ok?"":"disabled"}>${esc((w.answers||{})[k]||"")}</textarea></label>`).join("")}</div>
     <div class="row-btns"><button class="btn sm" data-act="wr-ai" data-wk="${wk}" ${ok&&!busy?"":"disabled"}>${busy?"Claude is reading your week…":ai?"Read the week again":"Ask Claude for this week's insight"}</button></div>
     ${ui.wrErr&&ui.wrErr.wk===wk?`<p class="warn small">${esc(ui.wrErr.text)}</p>`:""}
     ${ai?wrAiView(wk,w.ai):""}</section>`;
 }
-INP["wr-a"]=el=>wrUpd(el.dataset.wk,w=>{(w.answers||(w.answers={}))[el.dataset.k]=el.value;});
+INP["wr-a"]=el=>{if(!mindOk())return;const wk=el.dataset.wk,w=M.W[wk]||(M.W[wk]={answers:{},ai:null});(w.answers||(w.answers={}))[el.dataset.k]=el.value;w.updated=Date.now();
+  mSaveField("w-"+wk,{answers:{[el.dataset.k]:el.value},updated:w.updated});};
 ACT["rv-open"]=el=>{ui.reviewWeek=el.dataset.wk;go({view:"review"});};
 function weekFacts(wk){
   const st=weekStats(wk), end=addDays(wk,6), r=S.reviews.weeks[wk]||{}, L=[];

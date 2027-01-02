@@ -267,7 +267,7 @@ function viewDirection(){
   </div>`;
 }
 INP["dir-text"]=el=>{if(!mindOk())return;M.direction.text=el.value;M.direction.updated=Date.now();mSave("direction");};
-INP["dir-a"]=el=>{if(!mindOk())return;(M.direction.answers||(M.direction.answers={}))[el.dataset.k]=el.value;mSave("direction");};
+INP["dir-a"]=el=>{if(!mindOk())return;(M.direction.answers||(M.direction.answers={}))[el.dataset.k]=el.value;mSaveField("direction",{answers:{[el.dataset.k]:el.value}});};
 ACT["dir-keep"]=()=>{const d=M.direction;if(!d.text)return;if((d.versions||[])[0]&&d.versions[0].text===d.text){toast("This version is already kept.");return;}d.versions=[{at:today(),text:d.text}].concat(d.versions||[]).slice(0,30);mSave("direction");render();toast("Version kept.");};
 ACT["dir-restore"]=el=>{const d=M.direction,v=d.versions[Number(el.dataset.i)];if(!v)return;if(d.text&&!(d.versions||[]).some(x=>x.text===d.text))d.versions.unshift({at:today(),text:d.text});d.text=v.text;mSave("direction");render();toast("Restored. The text you had is kept in earlier versions.");};
 ACT["dir-ai"]=async()=>{
@@ -336,7 +336,8 @@ function viewCore(k){
       <span class="js-mstat mstat" data-s="ok">${mStatusText()}</span></section></div>`;
 }
 INP["core-f"]=el=>coreUpd(el.dataset.key,c=>{c[el.dataset.f]=el.value;});
-INP["core-a"]=el=>coreUpd(el.dataset.key,c=>{(c.answers||(c.answers={}))[el.dataset.q]=el.value;});
+INP["core-a"]=el=>{if(!mindOk())return;const k=el.dataset.key,c=M.C[k]||(M.C[k]=coreGet(k));(c.answers||(c.answers={}))[el.dataset.q]=el.value;c.updated=Date.now();
+  mSaveField("c-"+k,{answers:{[el.dataset.q]:el.value},updated:c.updated});};
 KEY["cq-add"]=el=>{const v=el.value.trim();if(!v)return;coreUpd(el.dataset.key,c=>{(c.quotes||(c.quotes=[])).push({text:clip(v,400),src:"you",at:today()});});render();};
 ACT["cq-del"]=el=>{coreUpd(el.dataset.key,c=>{c.quotes.splice(Number(el.dataset.i),1);});render();};
 function coreAllText(c){return [c.notes,c.quit,...Object.values(c.answers||{})].filter(Boolean).join("\n\n");}

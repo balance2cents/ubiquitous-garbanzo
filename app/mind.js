@@ -9,6 +9,9 @@ const MEM_CAT=Object.fromEntries(MEM_CATS);
 const MIND_DOCS={memory:{items:[],blocked:[]},settings:{memoryOn:true,autoAnalyze:false},direction:{text:"",versions:[],answers:{},ai:null,updated:null},stuck:{log:[]},ikigai:{items:[],links:[],ai:null},futures:{list:[]},letters:{list:[]},months:{},handoff:{url:null,title:"",at:0}};
 const M=Object.assign({state:"connecting",uid:null,db:null,J:{},C:{},W:{}},clone(MIND_DOCS));
 const mindDirty=new Set(), mTimers={}, mChains={}, mVer={};
+// Field-level saves: answers maps are written with update() (merged server-side), so a second Four Lanes window
+// holding an older copy can't wipe out answers typed elsewhere. Whole-document saves still use set().
+const mPatch={}, mExists={};
 let mindErr=false, mindTrash=null;
 
 /* ---------- storage ---------- */
@@ -24,20 +27,28 @@ function mSetBody(id,b){
   if(MIND_DOCS[id])M[id]=b==null?clone(MIND_DOCS[id]):deepMerge(MIND_DOCS[id],b);
 }
 // Queue a private document for saving. Refuses (returns false) when private storage isn't ready.
-function mSave(id){
+function mSaveField(id,patch){
   if(!mindOk()){toast("Private storage isn't available here, so this wasn't saved.");return false;}
+  if(mindDirty.has(id)&&!mPatch[id])return mSave(id); // a whole-document save is already queued: it includes this
+  mPatch[id]=deepMerge(mPatch[id]||{},patch); return mSave(id,true);
+}
+function mSave(id,keepPatch){
+  if(!mindOk()){toast("Private storage isn't available here, so this wasn't saved.");return false;}
+  if(!keepPatch)delete mPatch[id];
   mindDirty.add(id); mVer[id]=(mVer[id]||0)+1;
   clearTimeout(mTimers[id]); mTimers[id]=setTimeout(()=>mFlush(id),500);
   setSync("saving","Saving"); mLocal(); mStatusPaint(); return true;
 }
 function mFlush(id){
   if(!M.db)return;
-  const v=mVer[id], body=mBody(id), ref=M.db.doc(mCol()+"/"+id);
-  mChains[id]=(mChains[id]||Promise.resolve()).then(()=>body===undefined?ref.delete():ref.set(clone(body))).then(()=>{
-    if(mVer[id]===v)mindDirty.delete(id);
+  const v=mVer[id], body=mBody(id), ref=M.db.doc(mCol()+"/"+id), pt=mPatch[id], useUpd=!!(pt&&body!==undefined&&mExists[id]!==false); // try the merge; if the doc is missing, fall back to a full write
+  mChains[id]=(mChains[id]||Promise.resolve()).then(()=>body===undefined?ref.delete():useUpd?ref.update(clone(pt)):ref.set(clone(body))).then(()=>{
+    if(mVer[id]===v){mindDirty.delete(id);delete mPatch[id];}
+    mExists[id]=body!==undefined;
     mindErr=false; lastSyncOk=Date.now(); mLocal();
     if(allClean())setSync("synced","Synced"); mStatusPaint();
   }).catch(err=>{
+    if(useUpd){mExists[id]=false;delete mPatch[id];mFlush(id);return;} // document missing: write it whole instead
     mindErr=true; setSync("error","Not saved"); mStatusPaint();
     toast(err&&err.code==="quota_exceeded"?"Private storage is full. Export and delete old entries.":"Couldn't save your reflection to your account. It's kept on this device and will retry.");
     setTimeout(()=>{if(mindDirty.has(id))mFlush(id);},8000);
@@ -69,7 +80,7 @@ async function mindConnect(d){
   d.collection(mCol()).onSnapshot(snap=>{
     snap.docChanges().forEach(ch=>{
       const id=ch.doc.id; if(mindDirty.has(id))return;
-      const rm=ch.type==="removed", body=rm?null:ch.doc.data();
+      const rm=ch.type==="removed", body=rm?null:ch.doc.data(); mExists[id]=!rm;
       if(id.startsWith("j-")){if(rm)delete M.J[id.slice(2)];else M.J[id.slice(2)]=body;}
       else if(id.startsWith("c-")){if(rm)delete M.C[id.slice(2)];else M.C[id.slice(2)]=body;}
       else if(id.startsWith("w-")){if(rm)delete M.W[id.slice(2)];else M.W[id.slice(2)]=body;}
